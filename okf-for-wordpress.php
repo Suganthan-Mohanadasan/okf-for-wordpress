@@ -47,12 +47,22 @@ function okfwp_render_admin_page() {
 		$store = get_option( 'okfwp_bundle' );
 	}
 
+	// Older bundles were stored without the graph; refresh once so the map shows.
+	if ( is_array( $store ) && ! empty( $store['files'] ) && empty( $store['graph'] ) ) {
+		$store = okfwp_store_bundle();
+	}
+
 	$index_url = esc_url( $home . 'okf/' );
 	$fallback  = esc_url( add_query_arg( 'okf', 'index.md', $home ) );
 
 	echo '<div class="wrap okfwp">';
 	echo okfwp_admin_styles();
 	echo okfwp_admin_header( $version );
+
+	// Knowledge graph visualisation (full width).
+	if ( is_array( $store ) && ! empty( $store['graph']['nodes'] ) ) {
+		echo okfwp_admin_graph( $store['graph'] );
+	}
 
 	echo '<div class="okfwp-cols"><div class="okfwp-main">';
 
@@ -195,8 +205,224 @@ function okfwp_admin_styles() {
 .okfwp-dev .name{font-size:15px;font-weight:700;margin:0 0 5px}
 .okfwp-dev .bio{color:#50575e;font-size:13px;margin:0 0 14px;line-height:1.5}
 .okfwp-foot{color:#8c8f94;font-size:12px;margin:6px 2px 0}
+.okfwp-graph-card>h2:first-child{margin-top:0}
+.okfwp-graph{width:100%;height:420px;display:block;background:#0f1115;border:1px solid #2a2f3a;border-radius:10px;margin-top:6px;cursor:grab;touch-action:none}
+.okfwp-graph:active{cursor:grabbing}
+.okfwp-legend{display:flex;gap:18px;flex-wrap:wrap;margin:11px 2px 0;font-size:12px;color:#646970}
+.okfwp-legend span{display:inline-flex;align-items:center;gap:6px}
+.okfwp-dot{display:inline-block;width:10px;height:10px;border-radius:50%}
 </style>
 CSS;
+}
+
+/** The knowledge graph card: SVG canvas, data payload, and the viz script. */
+function okfwp_admin_graph( $graph ) {
+	$payload = array( 'nodes' => array(), 'edges' => array() );
+	foreach ( $graph['nodes'] as $n ) {
+		$payload['nodes'][] = array(
+			'id'    => $n['id'],
+			'title' => $n['title'],
+			'type'  => $n['type'],
+			'url'   => isset( $n['url'] ) ? $n['url'] : '',
+		);
+	}
+	if ( ! empty( $graph['edges'] ) ) {
+		foreach ( $graph['edges'] as $e ) {
+			$payload['edges'][] = array( 'source' => $e['source'], 'target' => $e['target'] );
+		}
+	}
+
+	$json     = wp_json_encode( $payload, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT );
+	$count    = count( $payload['nodes'] );
+	$links    = count( $payload['edges'] );
+	$linktext = $links > 0 ? ( (int) $links . ' internal ' . ( 1 === $links ? 'link' : 'links' ) ) : 'no internal links yet';
+
+	$html  = '<div class="okfwp-card okfwp-graph-card">';
+	$html .= '<h2>Your knowledge graph</h2>';
+	$html .= '<p class="okfwp-note">' . (int) $count . ' concepts and ' . $linktext . '. Drag a node to explore, hover to trace its connections, click to open the page.</p>';
+	$html .= '<svg id="okfwp-graph" class="okfwp-graph" role="img" aria-label="Knowledge graph of your content"></svg>';
+	$html .= '<div class="okfwp-legend">';
+	$html .= '<span><i class="okfwp-dot" style="background:#5291d7"></i> Post</span>';
+	$html .= '<span><i class="okfwp-dot" style="background:#8ab4e8"></i> Page</span>';
+	$html .= '<span><i class="okfwp-dot" style="background:#3f5b86"></i> Internal link</span>';
+	$html .= '</div></div>';
+	$html .= '<script>window.OKFWP_GRAPH=' . $json . ';</script>';
+	$html .= '<script>' . okfwp_graph_js() . '</script>';
+	return $html;
+}
+
+/** Self-contained force-directed graph renderer (vanilla JS, no dependencies). */
+function okfwp_graph_js() {
+	return <<<'JS'
+(function () {
+  var data = window.OKFWP_GRAPH;
+  var svg = document.getElementById('okfwp-graph');
+  if (!svg || !data || !data.nodes || !data.nodes.length) { return; }
+  var NS = 'http://www.w3.org/2000/svg';
+  var rect = svg.getBoundingClientRect();
+  var W = Math.max(320, Math.round(rect.width)) || 900;
+  var H = 420;
+  svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+
+  var showLabels = data.nodes.length <= 40;
+  var nodes = data.nodes.map(function (n, i) {
+    var ang = (i / data.nodes.length) * Math.PI * 2;
+    return { id: n.id, title: n.title || n.id, type: n.type, url: n.url,
+      x: W / 2 + Math.cos(ang) * 140, y: H / 2 + Math.sin(ang) * 120,
+      vx: 0, vy: 0, deg: 0, fixed: false, moved: false };
+  });
+  var byId = {};
+  nodes.forEach(function (n) { byId[n.id] = n; });
+  var edges = (data.edges || []).filter(function (e) { return byId[e.source] && byId[e.target] && e.source !== e.target; });
+  edges.forEach(function (e) { byId[e.source].deg++; byId[e.target].deg++; });
+
+  function radius(n) { return 6 + Math.min(10, n.deg * 1.7); }
+
+  function tick() {
+    var i, j, a, b, dx, dy, d, d2, f, fx, fy;
+    for (i = 0; i < nodes.length; i++) {
+      a = nodes[i];
+      for (j = i + 1; j < nodes.length; j++) {
+        b = nodes[j];
+        dx = a.x - b.x; dy = a.y - b.y; d2 = dx * dx + dy * dy || 0.01; d = Math.sqrt(d2);
+        f = 2600 / d2; fx = f * dx / d; fy = f * dy / d;
+        a.vx += fx; a.vy += fy; b.vx -= fx; b.vy -= fy;
+      }
+      a.vx += (W / 2 - a.x) * 0.012; a.vy += (H / 2 - a.y) * 0.012;
+    }
+    for (i = 0; i < edges.length; i++) {
+      a = byId[edges[i].source]; b = byId[edges[i].target];
+      dx = b.x - a.x; dy = b.y - a.y; d = Math.sqrt(dx * dx + dy * dy) || 0.01;
+      f = (d - 100) * 0.02; fx = f * dx / d; fy = f * dy / d;
+      a.vx += fx; a.vy += fy; b.vx -= fx; b.vy -= fy;
+    }
+    for (i = 0; i < nodes.length; i++) {
+      a = nodes[i];
+      if (a.fixed) { a.vx = 0; a.vy = 0; continue; }
+      a.vx *= 0.86; a.vy *= 0.86;
+      a.x += Math.max(-12, Math.min(12, a.vx));
+      a.y += Math.max(-12, Math.min(12, a.vy));
+      var r = radius(a) + 4;
+      a.x = Math.max(r, Math.min(W - r, a.x));
+      a.y = Math.max(r, Math.min(H - r, a.y));
+    }
+  }
+
+  var defs = document.createElementNS(NS, 'defs');
+  var marker = document.createElementNS(NS, 'marker');
+  marker.setAttribute('id', 'okfwp-arrow');
+  marker.setAttribute('viewBox', '0 0 10 10');
+  marker.setAttribute('refX', '9'); marker.setAttribute('refY', '5');
+  marker.setAttribute('markerWidth', '6'); marker.setAttribute('markerHeight', '6');
+  marker.setAttribute('orient', 'auto-start-reverse');
+  var mpath = document.createElementNS(NS, 'path');
+  mpath.setAttribute('d', 'M0 0L10 5L0 10z'); mpath.setAttribute('fill', '#3f5b86');
+  marker.appendChild(mpath); defs.appendChild(marker); svg.appendChild(defs);
+
+  var gE = document.createElementNS(NS, 'g');
+  var gN = document.createElementNS(NS, 'g');
+  svg.appendChild(gE); svg.appendChild(gN);
+
+  var edgeEls = edges.map(function () {
+    var ln = document.createElementNS(NS, 'line');
+    ln.setAttribute('stroke', 'rgba(130,175,230,0.28)');
+    ln.setAttribute('stroke-width', '1.3');
+    ln.setAttribute('marker-end', 'url(#okfwp-arrow)');
+    gE.appendChild(ln); return ln;
+  });
+
+  nodes.forEach(function (n) {
+    var g = document.createElementNS(NS, 'g');
+    g.setAttribute('cursor', n.url ? 'pointer' : 'grab');
+    var c = document.createElementNS(NS, 'circle');
+    c.setAttribute('r', radius(n));
+    c.setAttribute('fill', n.type === 'Page' ? '#8ab4e8' : '#5291d7');
+    c.setAttribute('stroke', '#0f1115'); c.setAttribute('stroke-width', '1.5');
+    var t = document.createElementNS(NS, 'text');
+    t.textContent = n.title.length > 26 ? n.title.slice(0, 24) + '…' : n.title;
+    t.setAttribute('fill', '#c9d4e0'); t.setAttribute('font-size', '11');
+    t.setAttribute('text-anchor', 'middle');
+    t.setAttribute('font-family', 'ui-monospace,Menlo,Consolas,monospace');
+    t.setAttribute('pointer-events', 'none');
+    t.setAttribute('opacity', showLabels ? '1' : '0');
+    g.appendChild(c); g.appendChild(t);
+    g.addEventListener('mouseenter', function () { highlight(n); });
+    g.addEventListener('mouseleave', clearHi);
+    if (n.url) {
+      g.addEventListener('click', function () {
+        if (n.moved) { n.moved = false; return; }
+        window.open(n.url, '_blank', 'noopener');
+      });
+    }
+    gN.appendChild(g);
+    n.g = g; n.c = c; n.t = t;
+  });
+
+  function highlight(node) {
+    var on = {}; on[node.id] = true;
+    edges.forEach(function (e, i) {
+      var hit = e.source === node.id || e.target === node.id;
+      edgeEls[i].setAttribute('stroke', hit ? 'rgba(146,190,240,0.95)' : 'rgba(130,175,230,0.07)');
+      if (hit) { on[e.source] = true; on[e.target] = true; }
+    });
+    nodes.forEach(function (m) {
+      m.g.setAttribute('opacity', on[m.id] ? '1' : '0.22');
+      if (!showLabels) { m.t.setAttribute('opacity', on[m.id] ? '1' : '0'); }
+    });
+  }
+  function clearHi() {
+    edgeEls.forEach(function (el) { el.setAttribute('stroke', 'rgba(130,175,230,0.28)'); });
+    nodes.forEach(function (m) {
+      m.g.setAttribute('opacity', '1');
+      if (!showLabels) { m.t.setAttribute('opacity', '0'); }
+    });
+  }
+
+  function paint() {
+    for (var i = 0; i < edges.length; i++) {
+      var a = byId[edges[i].source], b = byId[edges[i].target];
+      var dx = b.x - a.x, dy = b.y - a.y, d = Math.sqrt(dx * dx + dy * dy) || 1;
+      var rb = radius(b) + 3;
+      edgeEls[i].setAttribute('x1', a.x); edgeEls[i].setAttribute('y1', a.y);
+      edgeEls[i].setAttribute('x2', b.x - dx / d * rb); edgeEls[i].setAttribute('y2', b.y - dy / d * rb);
+    }
+    nodes.forEach(function (n) {
+      n.c.setAttribute('cx', n.x); n.c.setAttribute('cy', n.y);
+      n.t.setAttribute('x', n.x); n.t.setAttribute('y', n.y - radius(n) - 5);
+    });
+  }
+
+  function toSvg(ev) {
+    var m = svg.getScreenCTM();
+    if (!m) { return { x: ev.clientX, y: ev.clientY }; }
+    return { x: (ev.clientX - m.e) / m.a, y: (ev.clientY - m.f) / m.d };
+  }
+  var drag = null;
+  svg.addEventListener('mousedown', function (ev) {
+    var p = toSvg(ev), best = 900, hit = null;
+    nodes.forEach(function (n) {
+      var dx = n.x - p.x, dy = n.y - p.y, dd = dx * dx + dy * dy;
+      if (dd < best) { best = dd; hit = n; }
+    });
+    if (hit) { drag = hit; hit.fixed = true; hit.moved = false; }
+  });
+  window.addEventListener('mousemove', function (ev) {
+    if (!drag) { return; }
+    var p = toSvg(ev); drag.x = p.x; drag.y = p.y; drag.moved = true;
+    tick(); drag.x = p.x; drag.y = p.y; paint();
+  });
+  window.addEventListener('mouseup', function () {
+    if (drag) { drag.fixed = false; drag = null; reheat(); }
+  });
+
+  function reheat() { var f = 0; (function r() { tick(); paint(); if (f++ < 60) { requestAnimationFrame(r); } })(); }
+
+  var k; for (k = 0; k < 280; k++) { tick(); }
+  paint();
+  var frames = 0;
+  (function loop() { tick(); paint(); if (frames++ < 150) { requestAnimationFrame(loop); } })();
+})();
+JS;
 }
 
 /* -------------------------------------------------------------------------
@@ -218,16 +444,16 @@ function okfwp_build_bundle() {
 	) );
 	$posts = $query->posts;
 
-	// First pass: assign a stable concept id (filename) per post and map permalink -> id.
+	// First pass: assign a stable concept id (filename) per post and map post ID -> id.
 	$used          = array( 'index' => true, 'log' => true ); // reserve OKF root filenames
-	$id_by_link    = array();
+	$id_by_postid  = array();
 	$concepts      = array();
 	foreach ( $posts as $p ) {
-		$id                          = okfwp_safe_id( $p->post_name ? $p->post_name : ( 'post-' . $p->ID ), $used );
-		$used[ $id ]                 = true;
-		$permalink                   = get_permalink( $p ); // WP formats this per the site's permalink structure
-		$id_by_link[ okfwp_norm_url( $permalink ) ] = $id;
-		$concepts[]                  = array( 'post' => $p, 'id' => $id, 'permalink' => $permalink );
+		$id                       = okfwp_safe_id( $p->post_name ? $p->post_name : ( 'post-' . $p->ID ), $used );
+		$used[ $id ]              = true;
+		$permalink                = get_permalink( $p ); // WP formats this per the site's permalink structure
+		$id_by_postid[ $p->ID ]   = $id;
+		$concepts[]               = array( 'post' => $p, 'id' => $id, 'permalink' => $permalink );
 	}
 
 	$files   = array();
@@ -244,13 +470,13 @@ function okfwp_build_bundle() {
 		$ts    = get_post_modified_time( 'c', true, $p ); // ISO 8601, UTC
 
 		$body = okfwp_html_to_markdown( apply_filters( 'the_content', $p->post_content ) );
-		$body = okfwp_link_graph( $body, $c['id'], $id_by_link, $edges );
+		$body = okfwp_link_graph( $body, $c['id'], $id_by_postid, $edges );
 
 		$fm      = okfwp_frontmatter( $type, $title, $desc, $c['permalink'], $tags, $ts );
 		$heading = preg_match( '/^\s*#{1,6}\s/', $body ) ? '' : ( '# ' . $title . "\n\n" );
 
 		$files[] = array( 'path' => $c['id'] . '.md', 'content' => $fm . "\n\n" . $heading . $body . "\n" );
-		$nodes[] = array( 'id' => $c['id'], 'title' => $title, 'type' => $type );
+		$nodes[] = array( 'id' => $c['id'], 'title' => $title, 'type' => $type, 'url' => $c['permalink'] );
 		$entries[] = array( 'id' => $c['id'], 'title' => $title, 'desc' => $desc, 'date' => substr( (string) $ts, 0, 10 ) );
 	}
 
@@ -343,12 +569,17 @@ function okfwp_frontmatter( $type, $title, $desc, $url, $tags, $ts ) {
 	return implode( "\n", $lines );
 }
 
-/** Rewrite internal links to /<id>.md and collect graph edges (by reference). */
-function okfwp_link_graph( $body, $source_id, $id_by_link, &$edges ) {
+/**
+ * Rewrite internal links to <id>.md and collect graph edges (by reference).
+ * Links are resolved through url_to_postid() so any form survives: pretty or
+ * plain permalinks, relative paths, trailing slash or not, http or https.
+ */
+function okfwp_link_graph( $body, $source_id, $id_by_postid, &$edges ) {
 	return preg_replace_callback(
-		'/\]\((https?:\/\/[^)\s]+)\)/',
-		function ( $m ) use ( $source_id, $id_by_link, &$edges ) {
-			$tid = isset( $id_by_link[ okfwp_norm_url( $m[1] ) ] ) ? $id_by_link[ okfwp_norm_url( $m[1] ) ] : null;
+		'/\]\((https?:\/\/[^)\s]+|\/[^)\s]+)\)/',
+		function ( $m ) use ( $source_id, $id_by_postid, &$edges ) {
+			$pid = url_to_postid( $m[1] );
+			$tid = ( $pid && isset( $id_by_postid[ $pid ] ) ) ? $id_by_postid[ $pid ] : null;
 			if ( $tid && $tid !== $source_id ) {
 				$edges[] = array( 'source' => $source_id, 'target' => $tid );
 				return '](' . $tid . '.md)';
@@ -506,6 +737,7 @@ function okfwp_store_bundle() {
 	}
 	$store = array(
 		'files'     => $files,
+		'graph'     => $bundle['graph'],
 		'stats'     => $bundle['stats'],
 		'generated' => gmdate( 'Y-m-d H:i:s' ),
 	);
