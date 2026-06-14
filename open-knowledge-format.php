@@ -1,6 +1,6 @@
 <?php
 /**
- * Plugin Name:       OKF for WordPress
+ * Plugin Name:       Open Knowledge Format
  * Plugin URI:        https://suganthan.com/okf-generator/
  * Description:       Generate and auto-serve an Open Knowledge Format (OKF) bundle of your content for AI agents at /okf/.
  * Version:           1.0.1
@@ -10,7 +10,7 @@
  * Author URI:        https://suganthan.com/
  * License:           GPL-2.0-or-later
  * License URI:       https://www.gnu.org/licenses/gpl-2.0.html
- * Text Domain:       okf-for-wordpress
+ * Text Domain:       open-knowledge-format
  */
 
 // Block direct access.
@@ -109,8 +109,8 @@ function okfwp_render_settings_page() {
 	$site = wp_parse_url( home_url(), PHP_URL_HOST );
 
 	echo '<div class="wrap okfwp">';
-	echo okfwp_admin_styles();
-	echo okfwp_admin_header( OKFWP_VERSION );
+	echo okfwp_admin_styles(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- trusted internal markup
+	echo okfwp_admin_header( OKFWP_VERSION ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- trusted internal markup
 
 	if ( $saved ) {
 		echo '<div class="notice notice-success is-dismissible"><p>Settings saved and bundle regenerated.</p></div>';
@@ -177,12 +177,12 @@ function okfwp_render_admin_page() {
 	$fallback  = esc_url( add_query_arg( 'okf', 'index.md', $home ) );
 
 	echo '<div class="wrap okfwp">';
-	echo okfwp_admin_styles();
-	echo okfwp_admin_header( $version );
+	echo okfwp_admin_styles(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- trusted internal markup
+	echo okfwp_admin_header( $version ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- trusted internal markup
 
 	// Knowledge graph visualisation (full width).
 	if ( is_array( $store ) && ! empty( $store['graph']['nodes'] ) ) {
-		echo okfwp_admin_graph( $store['graph'] );
+		echo okfwp_admin_graph( $store['graph'] ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- trusted internal markup (escaped within)
 	}
 
 	echo '<div class="okfwp-cols"><div class="okfwp-main">';
@@ -291,7 +291,7 @@ function okfwp_admin_header( $version ) {
 
 	return '<div class="okfwp-header">' . $mark
 		. '<div><p class="okfwp-kicker okfwp-mono">$ okf serve</p>'
-		. '<h1 class="okfwp-title">OKF for WordPress</h1>'
+		. '<h1 class="okfwp-title">Open Knowledge Format</h1>'
 		. '<p class="okfwp-tag">Open Knowledge Format bundles for AI agents, generated from your published content and served live at <code>/okf/</code>.</p></div>'
 		. '<span class="okfwp-ver okfwp-mono">v' . esc_html( $version ) . '</span></div>';
 }
@@ -1048,7 +1048,7 @@ function okfwp_maybe_serve() {
 	header( 'Content-Type: text/markdown; charset=UTF-8' );
 	header( 'X-Robots-Tag: all', true );
 	header( 'Cache-Control: public, max-age=300' );
-	echo $store['files'][ $file ]; // already plain markdown text
+	echo $store['files'][ $file ]; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- raw markdown is the response body by design (text/markdown)
 	exit;
 }
 

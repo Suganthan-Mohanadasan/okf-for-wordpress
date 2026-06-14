@@ -1,4 +1,4 @@
-=== OKF for WordPress ===
+=== Open Knowledge Format ===
 Contributors: suganthanmohanadasan
 Tags: ai, llm, seo, answer engine optimization, knowledge graph
 Requires at least: 6.0

@@ -1,4 +1,4 @@
-# OKF for WordPress
+# Open Knowledge Format
 
 Turn your published WordPress content into an [Open Knowledge Format](https://suganthan.com/blog/open-knowledge-format/) bundle for AI agents, served automatically at `/okf/` and kept in sync as you publish.
 
