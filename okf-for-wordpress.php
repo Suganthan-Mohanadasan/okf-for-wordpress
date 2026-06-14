@@ -37,10 +37,8 @@ add_action( 'admin_menu', function () {
 } );
 
 function okfwp_render_admin_page() {
-	$home = home_url( '/' );
-
-	echo '<div class="wrap"><h1>OKF for WordPress</h1>';
-	echo '<p>Generate an Open Knowledge Format bundle from your published posts and pages, then serve it to AI agents at <code>/okf/</code>.</p>';
+	$home    = home_url( '/' );
+	$version = esc_html( OKFWP_VERSION );
 
 	// Regenerate on demand, otherwise show the stored bundle.
 	if ( isset( $_POST['okfwp_generate'] ) && check_admin_referer( 'okfwp_generate' ) ) {
@@ -49,39 +47,156 @@ function okfwp_render_admin_page() {
 		$store = get_option( 'okfwp_bundle' );
 	}
 
-	echo '<form method="post" style="margin:1.2em 0">';
-	wp_nonce_field( 'okfwp_generate' );
-	echo '<button class="button button-primary" name="okfwp_generate" value="1">Generate bundle now</button>';
-	echo '</form>';
-
-	// Where it is served.
 	$index_url = esc_url( $home . 'okf/' );
 	$fallback  = esc_url( add_query_arg( 'okf', 'index.md', $home ) );
-	echo '<h2>Serving</h2>';
-	echo '<p>Your bundle is served live here: <a href="' . $index_url . '" target="_blank" rel="noopener"><code>' . $index_url . '</code></a></p>';
-	echo '<p>On sites without pretty permalinks, use this address instead: <a href="' . $fallback . '" target="_blank" rel="noopener"><code>' . $fallback . '</code></a></p>';
+
+	echo '<div class="wrap okfwp">';
+	echo okfwp_admin_styles();
+	echo okfwp_admin_header( $version );
+
+	echo '<div class="okfwp-cols"><div class="okfwp-main">';
+
+	// Generate + status card.
+	echo '<div class="okfwp-card">';
+	echo '<form method="post">';
+	wp_nonce_field( 'okfwp_generate' );
+	echo '<button class="button button-primary button-hero" name="okfwp_generate" value="1">Generate bundle now</button>';
+	echo '</form>';
 
 	if ( is_array( $store ) && ! empty( $store['files'] ) ) {
 		$s = $store['stats'];
-		echo '<h2>Result</h2>';
-		echo '<p>Last generated <strong>' . esc_html( $store['generated'] ) . ' UTC</strong>: <strong>' . (int) $s['concepts'] . '</strong> concepts from ' . (int) $s['posts'] . ' published posts and pages, with <strong>' . (int) $s['edges'] . '</strong> internal links mapped into the graph.</p>';
-		echo '<p>It regenerates automatically whenever you publish, update, trash, or delete a post or page.</p>';
+		echo '<div class="okfwp-stats">';
+		echo '<div class="okfwp-stat"><div class="n okfwp-mono">' . (int) $s['concepts'] . '</div><div class="l">Concepts</div></div>';
+		echo '<div class="okfwp-stat"><div class="n okfwp-mono">' . (int) $s['posts'] . '</div><div class="l">Posts and pages</div></div>';
+		echo '<div class="okfwp-stat"><div class="n okfwp-mono">' . (int) $s['edges'] . '</div><div class="l">Internal links</div></div>';
+		echo '</div>';
+		echo '<p class="okfwp-note">Last generated <strong>' . esc_html( $store['generated'] ) . ' UTC</strong>. The bundle regenerates automatically whenever you publish, update, trash, or delete a post or page.</p>';
+	} else {
+		echo '<p class="okfwp-note">No bundle generated yet. Click the button above to build your first one.</p>';
+	}
+	echo '</div>';
 
-		$pre = 'style="background:#fff;border:1px solid #ccd0d4;padding:12px;overflow:auto;max-height:320px;white-space:pre-wrap"';
+	// Serving card.
+	echo '<div class="okfwp-card"><h2>Serving</h2>';
+	echo '<p class="okfwp-note">Your bundle is served live here:</p>';
+	echo '<a class="okfwp-url okfwp-mono" href="' . $index_url . '" target="_blank" rel="noopener">' . $index_url . '</a>';
+	echo '<p class="okfwp-note">On sites without pretty permalinks, use this address instead:</p>';
+	echo '<a class="okfwp-url okfwp-mono" href="' . $fallback . '" target="_blank" rel="noopener">' . $fallback . '</a>';
+	echo '</div>';
+
+	// Preview card.
+	if ( is_array( $store ) && ! empty( $store['files'] ) ) {
+		echo '<div class="okfwp-card"><h2>Preview</h2>';
 		if ( isset( $store['files']['index.md'] ) ) {
-			echo '<h3><code>index.md</code></h3><pre ' . $pre . '>' . esc_html( $store['files']['index.md'] ) . '</pre>';
+			echo '<div><span class="okfwp-file okfwp-mono">index.md</span></div>';
+			echo '<pre class="okfwp-pre okfwp-mono">' . esc_html( $store['files']['index.md'] ) . '</pre>';
 		}
+		$concept_files = 0;
+		$first_shown   = false;
 		foreach ( $store['files'] as $path => $content ) {
-			if ( 'index.md' !== $path && 'log.md' !== $path ) {
-				echo '<h3>First concept: <code>' . esc_html( $path ) . '</code></h3><pre ' . $pre . '>' . esc_html( $content ) . '</pre>';
-				break;
+			if ( 'index.md' === $path || 'log.md' === $path ) {
+				continue;
+			}
+			$concept_files++;
+			if ( ! $first_shown ) {
+				echo '<div><span class="okfwp-file okfwp-mono">' . esc_html( $path ) . '</span></div>';
+				echo '<pre class="okfwp-pre okfwp-mono">' . esc_html( $content ) . '</pre>';
+				$first_shown = true;
 			}
 		}
-	} else {
-		echo '<p>No bundle generated yet. Click the button above.</p>';
+		$remaining = $concept_files - ( $first_shown ? 1 : 0 );
+		if ( $remaining > 0 ) {
+			echo '<p class="okfwp-note">Plus ' . (int) $remaining . ' more concept ' . ( 1 === $remaining ? 'file' : 'files' ) . ', all served under <code>/okf/</code>.</p>';
+		}
+		echo '</div>';
 	}
 
+	echo '</div>'; // .okfwp-main
+
+	// Sidebar.
+	echo '<div class="okfwp-side">';
+
+	echo '<div class="okfwp-card okfwp-dev">';
+	echo '<p class="okfwp-eyebrow">Developer</p>';
+	echo '<p class="name">Suganthan Mohanadasan</p>';
+	echo '<p class="bio">AI SEO consultant and founder of Snippet Digital and Keyword Insights. This plugin grew out of the OKF generator on my site.</p>';
+	echo '<a class="button" href="https://suganthan.com/" target="_blank" rel="noopener">Visit suganthan.com</a>';
 	echo '</div>';
+
+	echo '<div class="okfwp-card">';
+	echo '<p class="okfwp-eyebrow">Learn more</p>';
+	echo '<ul class="okfwp-links">';
+	echo '<li><a href="https://suganthan.com/okf-generator/" target="_blank" rel="noopener">OKF generator</a><small>The web version, run it on any URL</small></li>';
+	echo '<li><a href="https://suganthan.com/blog/open-knowledge-format/" target="_blank" rel="noopener">What is the Open Knowledge Format?</a><small>The full explainer</small></li>';
+	echo '<li><a href="https://suganthan.com/blog/how-to-make-website-agent-ready/" target="_blank" rel="noopener">Make your site ready for AI agents</a><small>The wider playbook</small></li>';
+	echo '</ul>';
+	echo '</div>';
+
+	echo '</div>'; // .okfwp-side
+	echo '</div>'; // .okfwp-cols
+
+	echo '<p class="okfwp-foot okfwp-mono">OKF for WordPress v' . $version . ' &middot; Built by Suganthan Mohanadasan &middot; GPL v2 or later</p>';
+
+	echo '</div>'; // .wrap
+}
+
+/** The branded page header (mark, kicker, title, version). */
+function okfwp_admin_header( $version ) {
+	$mark = '<svg class="okfwp-mark" viewBox="0 0 52 52" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">'
+		. '<rect width="52" height="52" rx="12" fill="#eef3fa"/>'
+		. '<path d="M16 18 L26 26 M37 15 L26 26 M26 26 L19 37 M26 26 L35 36" stroke="#2c5e9c" stroke-width="2.2" stroke-linecap="round"/>'
+		. '<circle cx="16" cy="18" r="4.2" fill="#2c5e9c"/>'
+		. '<circle cx="37" cy="15" r="4.2" fill="#5291d7"/>'
+		. '<circle cx="26" cy="26" r="5.4" fill="#2c5e9c"/>'
+		. '<circle cx="19" cy="37" r="3.6" fill="#5291d7"/>'
+		. '<circle cx="35" cy="36" r="3.6" fill="#2c5e9c"/>'
+		. '</svg>';
+
+	return '<div class="okfwp-header">' . $mark
+		. '<div><p class="okfwp-kicker okfwp-mono">$ okf serve</p>'
+		. '<h1 class="okfwp-title">OKF for WordPress</h1>'
+		. '<p class="okfwp-tag">Open Knowledge Format bundles for AI agents, generated from your published content and served live at <code>/okf/</code>.</p></div>'
+		. '<span class="okfwp-ver okfwp-mono">v' . esc_html( $version ) . '</span></div>';
+}
+
+/** Scoped admin styling, in the site accent. */
+function okfwp_admin_styles() {
+	return <<<'CSS'
+<style>
+.okfwp{max-width:1140px}
+.okfwp *{box-sizing:border-box}
+.okfwp-mono{font-family:ui-monospace,"JetBrains Mono","SF Mono",Menlo,Consolas,monospace}
+.okfwp-header{display:flex;align-items:flex-start;gap:16px;background:#fff;border:1px solid #dcdcde;border-radius:12px;padding:20px 22px;margin:18px 0 22px;position:relative;overflow:hidden}
+.okfwp-header::before{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;background:#2c5e9c}
+.okfwp-mark{width:52px;height:52px;flex:none}
+.okfwp-kicker{font-size:12px;color:#2c5e9c;letter-spacing:.04em;margin:0 0 3px}
+.okfwp h1.okfwp-title{font-size:23px;font-weight:700;margin:0;padding:0;line-height:1.1}
+.okfwp-tag{color:#646970;margin:6px 0 0;font-size:13px;max-width:64ch}
+.okfwp-ver{margin-left:auto;background:#eef3fa;color:#2c5e9c;border:1px solid #cfe0f3;border-radius:999px;padding:3px 11px;font-size:12px;font-weight:700}
+.okfwp-cols{display:flex;gap:22px;align-items:flex-start;flex-wrap:wrap}
+.okfwp-main{flex:1 1 560px;min-width:0}
+.okfwp-side{flex:0 0 290px}
+.okfwp-card{background:#fff;border:1px solid #dcdcde;border-radius:12px;padding:20px 22px;margin:0 0 18px}
+.okfwp-card>h2:first-child{margin-top:0}
+.okfwp-eyebrow{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#8c8f94;margin:0 0 12px;font-weight:700}
+.okfwp-stats{display:flex;gap:10px;flex-wrap:wrap;margin:16px 0 4px}
+.okfwp-stat{flex:1 1 0;min-width:96px;background:#f6f7f7;border:1px solid #e0e0e2;border-radius:9px;padding:13px 15px}
+.okfwp-stat .n{font-size:25px;font-weight:700;color:#2c5e9c;line-height:1}
+.okfwp-stat .l{font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:#646970;margin-top:7px}
+.okfwp-url{display:block;background:#f6f7f7;border:1px solid #e0e0e2;border-radius:7px;padding:9px 11px;margin:7px 0;word-break:break-all}
+.okfwp-file{display:inline-block;background:#2c5e9c;color:#fff;border-radius:7px 7px 0 0;padding:5px 12px;font-size:12px;font-weight:600}
+.okfwp-pre{background:#1e2127;color:#e6e6e6;border-radius:0 9px 9px 9px;padding:15px;overflow:auto;max-height:340px;white-space:pre-wrap;margin:0 0 18px;font-size:12.5px;line-height:1.55}
+.okfwp-note{color:#646970;font-size:13px}
+.okfwp-links{list-style:none;margin:0;padding:0}
+.okfwp-links li{margin:0 0 13px}
+.okfwp-links li:last-child{margin-bottom:0}
+.okfwp-links a{text-decoration:none;font-weight:600}
+.okfwp-links small{display:block;font-size:12px;color:#646970;font-weight:400;margin-top:1px}
+.okfwp-dev .name{font-size:15px;font-weight:700;margin:0 0 5px}
+.okfwp-dev .bio{color:#50575e;font-size:13px;margin:0 0 14px;line-height:1.5}
+.okfwp-foot{color:#8c8f94;font-size:12px;margin:6px 2px 0}
+</style>
+CSS;
 }
 
 /* -------------------------------------------------------------------------
