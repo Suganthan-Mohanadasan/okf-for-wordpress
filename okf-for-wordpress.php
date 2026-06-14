@@ -3,7 +3,7 @@
  * Plugin Name:       OKF for WordPress
  * Plugin URI:        https://suganthan.com/okf-generator/
  * Description:       Generate and auto-serve an Open Knowledge Format (OKF) bundle of your content for AI agents at /okf/.
- * Version:           0.2.0
+ * Version:           0.3.0
  * Requires at least: 6.0
  * Requires PHP:      7.4
  * Author:            Suganthan Mohanadasan
@@ -18,7 +18,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'OKFWP_VERSION', '0.2.0' );
+define( 'OKFWP_VERSION', '0.3.0' );
 
 /* -------------------------------------------------------------------------
  * Admin menu + page
@@ -37,38 +37,48 @@ add_action( 'admin_menu', function () {
 } );
 
 function okfwp_render_admin_page() {
-	echo '<div class="wrap"><h1>OKF for WordPress</h1>';
-	echo '<p>Generate an Open Knowledge Format bundle from your published posts and pages. This phase previews it. Serving it at <code>/okf/</code> comes next.</p>';
+	$home = home_url( '/' );
 
-	echo '<form method="post">';
+	echo '<div class="wrap"><h1>OKF for WordPress</h1>';
+	echo '<p>Generate an Open Knowledge Format bundle from your published posts and pages, then serve it to AI agents at <code>/okf/</code>.</p>';
+
+	// Regenerate on demand, otherwise show the stored bundle.
+	if ( isset( $_POST['okfwp_generate'] ) && check_admin_referer( 'okfwp_generate' ) ) {
+		$store = okfwp_store_bundle();
+	} else {
+		$store = get_option( 'okfwp_bundle' );
+	}
+
+	echo '<form method="post" style="margin:1.2em 0">';
 	wp_nonce_field( 'okfwp_generate' );
-	echo '<p><button class="button button-primary" name="okfwp_generate" value="1">Generate bundle (preview)</button></p>';
+	echo '<button class="button button-primary" name="okfwp_generate" value="1">Generate bundle now</button>';
 	echo '</form>';
 
-	if ( isset( $_POST['okfwp_generate'] ) && check_admin_referer( 'okfwp_generate' ) ) {
-		$bundle = okfwp_build_bundle();
-		$s      = $bundle['stats'];
+	// Where it is served.
+	$index_url = esc_url( $home . 'okf/' );
+	$fallback  = esc_url( add_query_arg( 'okf', 'index.md', $home ) );
+	echo '<h2>Serving</h2>';
+	echo '<p>Your bundle is served live here: <a href="' . $index_url . '" target="_blank" rel="noopener"><code>' . $index_url . '</code></a></p>';
+	echo '<p>On sites without pretty permalinks, use this address instead: <a href="' . $fallback . '" target="_blank" rel="noopener"><code>' . $fallback . '</code></a></p>';
 
+	if ( is_array( $store ) && ! empty( $store['files'] ) ) {
+		$s = $store['stats'];
 		echo '<h2>Result</h2>';
-		echo '<p>Generated <strong>' . (int) $s['concepts'] . '</strong> concepts from ' . (int) $s['posts'] . ' published posts and pages, with <strong>' . (int) $s['edges'] . '</strong> internal links mapped into the graph.</p>';
-
-		$index = '';
-		$first = '';
-		$first_path = '';
-		foreach ( $bundle['files'] as $f ) {
-			if ( 'index.md' === $f['path'] ) {
-				$index = $f['content'];
-			} elseif ( '' === $first && 'log.md' !== $f['path'] ) {
-				$first      = $f['content'];
-				$first_path = $f['path'];
-			}
-		}
+		echo '<p>Last generated <strong>' . esc_html( $store['generated'] ) . ' UTC</strong>: <strong>' . (int) $s['concepts'] . '</strong> concepts from ' . (int) $s['posts'] . ' published posts and pages, with <strong>' . (int) $s['edges'] . '</strong> internal links mapped into the graph.</p>';
+		echo '<p>It regenerates automatically whenever you publish, update, trash, or delete a post or page.</p>';
 
 		$pre = 'style="background:#fff;border:1px solid #ccd0d4;padding:12px;overflow:auto;max-height:320px;white-space:pre-wrap"';
-		echo '<h3><code>index.md</code></h3><pre ' . $pre . '>' . esc_html( $index ) . '</pre>';
-		if ( $first ) {
-			echo '<h3>First concept: <code>' . esc_html( $first_path ) . '</code></h3><pre ' . $pre . '>' . esc_html( $first ) . '</pre>';
+		if ( isset( $store['files']['index.md'] ) ) {
+			echo '<h3><code>index.md</code></h3><pre ' . $pre . '>' . esc_html( $store['files']['index.md'] ) . '</pre>';
 		}
+		foreach ( $store['files'] as $path => $content ) {
+			if ( 'index.md' !== $path && 'log.md' !== $path ) {
+				echo '<h3>First concept: <code>' . esc_html( $path ) . '</code></h3><pre ' . $pre . '>' . esc_html( $content ) . '</pre>';
+				break;
+			}
+		}
+	} else {
+		echo '<p>No bundle generated yet. Click the button above.</p>';
 	}
 
 	echo '</div>';
@@ -100,7 +110,7 @@ function okfwp_build_bundle() {
 	foreach ( $posts as $p ) {
 		$id                          = okfwp_safe_id( $p->post_name ? $p->post_name : ( 'post-' . $p->ID ), $used );
 		$used[ $id ]                 = true;
-		$permalink                   = trailingslashit( get_permalink( $p ) );
+		$permalink                   = get_permalink( $p ); // WP formats this per the site's permalink structure
 		$id_by_link[ okfwp_norm_url( $permalink ) ] = $id;
 		$concepts[]                  = array( 'post' => $p, 'id' => $id, 'permalink' => $permalink );
 	}
@@ -226,7 +236,7 @@ function okfwp_link_graph( $body, $source_id, $id_by_link, &$edges ) {
 			$tid = isset( $id_by_link[ okfwp_norm_url( $m[1] ) ] ) ? $id_by_link[ okfwp_norm_url( $m[1] ) ] : null;
 			if ( $tid && $tid !== $source_id ) {
 				$edges[] = array( 'source' => $source_id, 'target' => $tid );
-				return '](/' . $tid . '.md)';
+				return '](' . $tid . '.md)';
 			}
 			return $m[0];
 		},
@@ -361,9 +371,101 @@ function okfwp_log_md( $entries ) {
 	foreach ( $by_date as $date => $items ) {
 		$lines[] = '## ' . $date;
 		foreach ( $items as $e ) {
-			$lines[] = '* **Update**: [' . $e['title'] . '](/' . $e['id'] . '.md)';
+			$lines[] = '* **Update**: [' . $e['title'] . '](' . $e['id'] . '.md)';
 		}
 		$lines[] = '';
 	}
 	return implode( "\n", $lines );
 }
+
+/* -------------------------------------------------------------------------
+ * Persist, serve at /okf/, and auto-regenerate
+ * ---------------------------------------------------------------------- */
+
+/** Build the bundle and store it as a single option, keyed by filename. */
+function okfwp_store_bundle() {
+	$bundle = okfwp_build_bundle();
+	$files  = array();
+	foreach ( $bundle['files'] as $f ) {
+		$files[ $f['path'] ] = $f['content'];
+	}
+	$store = array(
+		'files'     => $files,
+		'stats'     => $bundle['stats'],
+		'generated' => gmdate( 'Y-m-d H:i:s' ),
+	);
+	update_option( 'okfwp_bundle', $store, false ); // do not autoload; it can be large
+	return $store;
+}
+
+/** Pretty URLs: /okf/ and /okf/<file>.md route to the okf query var. */
+function okfwp_add_rewrite_rules() {
+	add_rewrite_rule( '^okf/?$', 'index.php?okf=index.md', 'top' );
+	add_rewrite_rule( '^okf/([A-Za-z0-9._-]+)$', 'index.php?okf=$matches[1]', 'top' );
+}
+add_action( 'init', 'okfwp_add_rewrite_rules' );
+
+/** Make ?okf= a recognised query variable (works even without pretty permalinks). */
+add_filter( 'query_vars', function ( $vars ) {
+	$vars[] = 'okf';
+	return $vars;
+} );
+
+/** Serve a bundle file when the okf query var is present. */
+add_action( 'template_redirect', 'okfwp_maybe_serve' );
+function okfwp_maybe_serve() {
+	$file = get_query_var( 'okf' );
+	if ( '' === $file || null === $file ) {
+		return;
+	}
+	$file = basename( (string) $file ); // no path traversal; this is only ever a flat filename
+
+	$store = get_option( 'okfwp_bundle' );
+	if ( ! is_array( $store ) || empty( $store['files'] ) ) {
+		$store = okfwp_store_bundle(); // lazy build on first request
+	}
+
+	if ( ! preg_match( '/^[A-Za-z0-9._-]+\.md$/', $file ) || ! isset( $store['files'][ $file ] ) ) {
+		status_header( 404 );
+		header( 'Content-Type: text/plain; charset=UTF-8' );
+		echo 'Not found in OKF bundle: ' . esc_html( $file );
+		exit;
+	}
+
+	status_header( 200 );
+	header( 'Content-Type: text/markdown; charset=UTF-8' );
+	header( 'X-Robots-Tag: all', true );
+	header( 'Cache-Control: public, max-age=300' );
+	echo $store['files'][ $file ]; // already plain markdown text
+	exit;
+}
+
+/** Regenerate when a post or page changes. */
+add_action( 'save_post', 'okfwp_on_save', 10, 2 );
+function okfwp_on_save( $post_id, $post ) {
+	if ( wp_is_post_revision( $post_id ) || wp_is_post_autosave( $post_id ) ) {
+		return;
+	}
+	if ( defined( 'DOING_AUTOSAVE' ) && DOING_AUTOSAVE ) {
+		return;
+	}
+	if ( ! ( $post instanceof WP_Post ) || ! in_array( $post->post_type, array( 'post', 'page' ), true ) ) {
+		return;
+	}
+	okfwp_store_bundle();
+}
+add_action( 'trashed_post', 'okfwp_store_bundle' );
+add_action( 'untrashed_post', 'okfwp_store_bundle' );
+add_action( 'deleted_post', 'okfwp_store_bundle' );
+
+/** On activation: register rules, flush them, seed an initial bundle. */
+register_activation_hook( __FILE__, function () {
+	okfwp_add_rewrite_rules();
+	flush_rewrite_rules();
+	okfwp_store_bundle();
+} );
+
+/** On deactivation: flush so the /okf/ rules are removed. */
+register_deactivation_hook( __FILE__, function () {
+	flush_rewrite_rules();
+} );
