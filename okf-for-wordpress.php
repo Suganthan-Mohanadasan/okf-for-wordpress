@@ -3,7 +3,7 @@
  * Plugin Name:       OKF for WordPress
  * Plugin URI:        https://suganthan.com/okf-generator/
  * Description:       Generate and auto-serve an Open Knowledge Format (OKF) bundle of your content for AI agents at /okf/.
- * Version:           0.3.0
+ * Version:           0.4.0
  * Requires at least: 6.0
  * Requires PHP:      7.4
  * Author:            Suganthan Mohanadasan
@@ -18,7 +18,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'OKFWP_VERSION', '0.3.0' );
+define( 'OKFWP_VERSION', '0.4.0' );
 
 /* -------------------------------------------------------------------------
  * Admin menu + page
@@ -34,7 +34,128 @@ add_action( 'admin_menu', function () {
 		'dashicons-share-alt',
 		80
 	);
+	add_submenu_page( 'okf-for-wordpress', 'OKF for WordPress', 'Dashboard', 'manage_options', 'okf-for-wordpress', 'okfwp_render_admin_page' );
+	add_submenu_page( 'okf-for-wordpress', 'OKF Settings', 'Settings', 'manage_options', 'okf-settings', 'okfwp_render_settings_page' );
 } );
+
+/* -------------------------------------------------------------------------
+ * Settings
+ * ---------------------------------------------------------------------- */
+
+/** Default settings. */
+function okfwp_default_settings() {
+	return array(
+		'post_types'   => array( 'post', 'page' ),
+		'exclude_ids'  => array(),
+		'skip_noindex' => 1,
+		'bundle_title' => '',
+		'bundle_desc'  => '',
+		'graph_cap'    => 150,
+	);
+}
+
+/** Stored settings merged over the defaults. */
+function okfwp_get_settings() {
+	$s = get_option( 'okfwp_settings' );
+	if ( ! is_array( $s ) ) {
+		$s = array();
+	}
+	return array_merge( okfwp_default_settings(), $s );
+}
+
+/** Keep only real public post types, never attachments; fall back to post + page. */
+function okfwp_valid_post_types( $wanted ) {
+	$public = get_post_types( array( 'public' => true ) );
+	unset( $public['attachment'] );
+	$valid = array_values( array_intersect( array_map( 'sanitize_key', (array) $wanted ), array_keys( $public ) ) );
+	return ! empty( $valid ) ? $valid : array( 'post', 'page' );
+}
+
+/** Is a post marked noindex by Rank Math or Yoast? */
+function okfwp_is_noindex( $p ) {
+	$rm = get_post_meta( $p->ID, 'rank_math_robots', true );
+	if ( is_array( $rm ) && in_array( 'noindex', $rm, true ) ) {
+		return true;
+	}
+	return '1' === (string) get_post_meta( $p->ID, '_yoast_wpseo_meta-robots-noindex', true );
+}
+
+/** Render the settings page. */
+function okfwp_render_settings_page() {
+	$saved = false;
+	if ( isset( $_POST['okfwp_save_settings'] ) && check_admin_referer( 'okfwp_settings' ) ) {
+		$pt  = ( isset( $_POST['post_types'] ) && is_array( $_POST['post_types'] ) ) ? $_POST['post_types'] : array();
+		$ids = array();
+		$raw = isset( $_POST['exclude_ids'] ) ? wp_unslash( $_POST['exclude_ids'] ) : '';
+		foreach ( preg_split( '/[\s,]+/', (string) $raw ) as $tok ) {
+			if ( is_numeric( $tok ) ) {
+				$ids[] = (int) $tok;
+			}
+		}
+		$settings = array(
+			'post_types'   => okfwp_valid_post_types( $pt ),
+			'exclude_ids'  => array_values( array_unique( $ids ) ),
+			'skip_noindex' => isset( $_POST['skip_noindex'] ) ? 1 : 0,
+			'bundle_title' => sanitize_text_field( wp_unslash( isset( $_POST['bundle_title'] ) ? $_POST['bundle_title'] : '' ) ),
+			'bundle_desc'  => sanitize_text_field( wp_unslash( isset( $_POST['bundle_desc'] ) ? $_POST['bundle_desc'] : '' ) ),
+			'graph_cap'    => max( 10, min( 1000, (int) ( isset( $_POST['graph_cap'] ) ? $_POST['graph_cap'] : 150 ) ) ),
+		);
+		update_option( 'okfwp_settings', $settings );
+		okfwp_store_bundle();
+		$saved = true;
+	}
+
+	$s    = okfwp_get_settings();
+	$site = wp_parse_url( home_url(), PHP_URL_HOST );
+
+	echo '<div class="wrap okfwp">';
+	echo okfwp_admin_styles();
+	echo okfwp_admin_header( OKFWP_VERSION );
+
+	if ( $saved ) {
+		echo '<div class="notice notice-success is-dismissible"><p>Settings saved and bundle regenerated.</p></div>';
+	}
+
+	echo '<form method="post"><div class="okfwp-card" style="max-width:760px">';
+	wp_nonce_field( 'okfwp_settings' );
+
+	// Post types.
+	echo '<div class="okfwp-field"><span class="head">Content to include</span><div class="okfwp-checks">';
+	$types = get_post_types( array( 'public' => true ), 'objects' );
+	unset( $types['attachment'] );
+	foreach ( $types as $key => $obj ) {
+		$checked = in_array( $key, $s['post_types'], true ) ? ' checked' : '';
+		echo '<label><input type="checkbox" name="post_types[]" value="' . esc_attr( $key ) . '"' . $checked . '> ' . esc_html( $obj->labels->name ) . ' <code>' . esc_html( $key ) . '</code></label>';
+	}
+	echo '</div><p class="desc">Which post types become OKF concepts. Only published items are ever included.</p></div>';
+
+	// Exclude IDs.
+	echo '<div class="okfwp-field"><label class="head" for="okfwp-exclude">Exclude specific posts or pages</label>';
+	echo '<input type="text" id="okfwp-exclude" class="regular-text" name="exclude_ids" value="' . esc_attr( implode( ', ', $s['exclude_ids'] ) ) . '" placeholder="e.g. 12, 48, 109">';
+	echo '<p class="desc">Comma separated post IDs to leave out. A post ID is the number in its edit URL.</p></div>';
+
+	// Skip noindex.
+	echo '<div class="okfwp-field"><label><input type="checkbox" name="skip_noindex" value="1"' . ( $s['skip_noindex'] ? ' checked' : '' ) . '> Skip content marked noindex</label>';
+	echo '<p class="desc">Leaves out anything set to noindex in Rank Math or Yoast, so AI agents only see what you let search engines see.</p></div>';
+
+	// Bundle title.
+	echo '<div class="okfwp-field"><label class="head" for="okfwp-title">Bundle title</label>';
+	echo '<input type="text" id="okfwp-title" class="regular-text" name="bundle_title" value="' . esc_attr( $s['bundle_title'] ) . '" placeholder="Knowledge Bundle for ' . esc_attr( $site ) . '">';
+	echo '<p class="desc">The heading at the top of <code>index.md</code>. Leave blank for the default.</p></div>';
+
+	// Bundle description.
+	echo '<div class="okfwp-field"><label class="head" for="okfwp-desc">Bundle description</label>';
+	echo '<textarea id="okfwp-desc" class="large-text" rows="2" name="bundle_desc" placeholder="An OKF v0.1 bundle generated from ' . esc_attr( $site ) . '.">' . esc_textarea( $s['bundle_desc'] ) . '</textarea>';
+	echo '<p class="desc">A line under the title telling agents what this bundle is. Leave blank for the default.</p></div>';
+
+	// Graph cap.
+	echo '<div class="okfwp-field"><label class="head" for="okfwp-cap">Graph node limit</label>';
+	echo '<input type="number" id="okfwp-cap" class="small-text" name="graph_cap" min="10" max="1000" value="' . esc_attr( (int) $s['graph_cap'] ) . '">';
+	echo '<p class="desc">How many concepts the dashboard graph draws at once, most connected first. The full set is always in the bundle.</p></div>';
+
+	echo '<p><button class="button button-primary" name="okfwp_save_settings" value="1">Save settings</button></p>';
+	echo '</div></form></div>';
+}
 
 function okfwp_render_admin_page() {
 	$home    = home_url( '/' );
@@ -227,13 +348,19 @@ function okfwp_admin_styles() {
 .okfwp-graph-tools{display:flex;gap:6px;align-items:center}
 .okfwp-graph-tools .button{min-width:34px;text-align:center}
 .okfwp-graph-tools #okfwp-zin,.okfwp-graph-tools #okfwp-zout{font-size:16px}
+.okfwp-field{margin:0 0 22px}
+.okfwp-field .head{display:block;font-weight:600;margin:0 0 6px}
+.okfwp-field .desc{color:#646970;font-size:12px;margin:6px 0 0}
+.okfwp-checks label{display:block;margin:5px 0}
+.okfwp-checks code,.okfwp-field code{font-size:12px}
 </style>
 CSS;
 }
 
 /** The knowledge graph card: SVG canvas, data payload, and the viz script. */
 function okfwp_admin_graph( $graph ) {
-	$cap   = 150; // most a browser should draw at once; the full set stays in the bundle
+	$settings = okfwp_get_settings();
+	$cap      = max( 10, (int) $settings['graph_cap'] ); // most a browser should draw at once; the full set stays in the bundle
 	$nodes = isset( $graph['nodes'] ) && is_array( $graph['nodes'] ) ? $graph['nodes'] : array();
 	$edges = isset( $graph['edges'] ) && is_array( $graph['edges'] ) ? $graph['edges'] : array();
 	$total = count( $nodes );
@@ -546,15 +673,22 @@ JS;
  * Returns [ 'files' => [ ['path','content'], ... ], 'graph' => [...], 'stats' => [...] ].
  */
 function okfwp_build_bundle() {
-	$query = new WP_Query( array(
-		'post_type'      => array( 'post', 'page' ),
+	$settings = okfwp_get_settings();
+	$query    = new WP_Query( array(
+		'post_type'      => okfwp_valid_post_types( $settings['post_types'] ),
 		'post_status'    => 'publish',
 		'posts_per_page' => -1,
 		'orderby'        => 'date',
 		'order'          => 'DESC',
 		'no_found_rows'  => true,
+		'post__not_in'   => $settings['exclude_ids'],
 	) );
 	$posts = $query->posts;
+	if ( ! empty( $settings['skip_noindex'] ) ) {
+		$posts = array_values( array_filter( $posts, function ( $p ) {
+			return ! okfwp_is_noindex( $p );
+		} ) );
+	}
 
 	// First pass: assign a stable concept id (filename) per post and map post ID -> id.
 	$used          = array( 'index' => true, 'log' => true ); // reserve OKF root filenames
@@ -800,8 +934,11 @@ function okfwp_walk( $node ) {
 
 /** The root index.md (lists every concept). */
 function okfwp_index_md( $entries ) {
-	$site  = wp_parse_url( home_url(), PHP_URL_HOST );
-	$lines = array( '---', 'okf_version: "0.1"', '---', '', '# Knowledge Bundle for ' . $site, '', 'An OKF v0.1 bundle generated from ' . $site . ' by the OKF for WordPress plugin.', '', '# Concepts', '' );
+	$site     = wp_parse_url( home_url(), PHP_URL_HOST );
+	$settings = okfwp_get_settings();
+	$title    = '' !== $settings['bundle_title'] ? $settings['bundle_title'] : ( 'Knowledge Bundle for ' . $site );
+	$desc     = '' !== $settings['bundle_desc'] ? $settings['bundle_desc'] : ( 'An OKF v0.1 bundle generated from ' . $site . ' by the OKF for WordPress plugin.' );
+	$lines    = array( '---', 'okf_version: "0.1"', '---', '', '# ' . $title, '', $desc, '', '# Concepts', '' );
 
 	$sorted = $entries;
 	usort( $sorted, function ( $a, $b ) {
