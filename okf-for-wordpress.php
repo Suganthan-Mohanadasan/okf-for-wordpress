@@ -131,6 +131,12 @@ function okfwp_render_admin_page() {
 	echo '<p class="name">Suganthan Mohanadasan</p>';
 	echo '<p class="bio">AI SEO consultant and founder of Snippet Digital and Keyword Insights. This plugin grew out of the OKF generator on my site.</p>';
 	echo '<a class="button" href="https://suganthan.com/" target="_blank" rel="noopener">Visit suganthan.com</a>';
+	$x_icon  = '<svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>';
+	$li_icon = '<svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true"><path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.062 2.062 0 01-2.063-2.065 2.064 2.064 0 112.063 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.225 0z"/></svg>';
+	echo '<p class="okfwp-social">';
+	echo '<a href="https://x.com/suganthan" target="_blank" rel="noopener">' . $x_icon . 'X</a>';
+	echo '<a href="https://www.linkedin.com/in/suganthan-mohanadasan/" target="_blank" rel="noopener">' . $li_icon . 'LinkedIn</a>';
+	echo '</p>';
 	echo '</div>';
 
 	echo '<div class="okfwp-card">';
@@ -211,14 +217,49 @@ function okfwp_admin_styles() {
 .okfwp-legend{display:flex;gap:18px;flex-wrap:wrap;margin:11px 2px 0;font-size:12px;color:#646970}
 .okfwp-legend span{display:inline-flex;align-items:center;gap:6px}
 .okfwp-dot{display:inline-block;width:10px;height:10px;border-radius:50%}
+.okfwp-social{display:flex;gap:16px;margin:12px 0 0;font-size:13px}
+.okfwp-social a{display:inline-flex;align-items:center;gap:6px;text-decoration:none;font-weight:600;color:#2c5e9c}
+.okfwp-social svg{display:block;flex:none}
+.okfwp-graph-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:6px}
+.okfwp-graph-head h2{margin:0}
+.okfwp-graph-actions{display:flex;gap:6px;align-items:center}
+.okfwp-graph-tools{display:flex;gap:6px;align-items:center}
+.okfwp-graph-tools .button{display:inline-flex;align-items:center;justify-content:center;min-height:30px;padding:0 8px}
+.okfwp-graph-tools .dashicons{width:18px;height:18px;font-size:18px;line-height:1.2}
 </style>
 CSS;
 }
 
 /** The knowledge graph card: SVG canvas, data payload, and the viz script. */
 function okfwp_admin_graph( $graph ) {
+	$cap   = 150; // most a browser should draw at once; the full set stays in the bundle
+	$nodes = isset( $graph['nodes'] ) && is_array( $graph['nodes'] ) ? $graph['nodes'] : array();
+	$edges = isset( $graph['edges'] ) && is_array( $graph['edges'] ) ? $graph['edges'] : array();
+	$total = count( $nodes );
+
+	// Degree per node, used to keep the most-connected concepts when capping.
+	$deg = array();
+	foreach ( $edges as $e ) {
+		$deg[ $e['source'] ] = ( isset( $deg[ $e['source'] ] ) ? $deg[ $e['source'] ] : 0 ) + 1;
+		$deg[ $e['target'] ] = ( isset( $deg[ $e['target'] ] ) ? $deg[ $e['target'] ] : 0 ) + 1;
+	}
+
+	$truncated = false;
+	if ( $total > $cap ) {
+		$truncated = true;
+		usort( $nodes, function ( $a, $b ) use ( $deg ) {
+			$da = isset( $deg[ $a['id'] ] ) ? $deg[ $a['id'] ] : 0;
+			$db = isset( $deg[ $b['id'] ] ) ? $deg[ $b['id'] ] : 0;
+			return $db - $da;
+		} );
+		$nodes = array_slice( $nodes, 0, $cap );
+	}
+
+	// Build the payload, keeping only edges whose endpoints are both shown.
+	$keep    = array();
 	$payload = array( 'nodes' => array(), 'edges' => array() );
-	foreach ( $graph['nodes'] as $n ) {
+	foreach ( $nodes as $n ) {
+		$keep[ $n['id'] ]   = true;
 		$payload['nodes'][] = array(
 			'id'    => $n['id'],
 			'title' => $n['title'],
@@ -226,20 +267,35 @@ function okfwp_admin_graph( $graph ) {
 			'url'   => isset( $n['url'] ) ? $n['url'] : '',
 		);
 	}
-	if ( ! empty( $graph['edges'] ) ) {
-		foreach ( $graph['edges'] as $e ) {
+	foreach ( $edges as $e ) {
+		if ( isset( $keep[ $e['source'] ], $keep[ $e['target'] ] ) ) {
 			$payload['edges'][] = array( 'source' => $e['source'], 'target' => $e['target'] );
 		}
 	}
 
-	$json     = wp_json_encode( $payload, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT );
-	$count    = count( $payload['nodes'] );
-	$links    = count( $payload['edges'] );
-	$linktext = $links > 0 ? ( (int) $links . ' internal ' . ( 1 === $links ? 'link' : 'links' ) ) : 'no internal links yet';
+	$json  = wp_json_encode( $payload, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT );
+	$shown = count( $payload['nodes'] );
+	$links = count( $payload['edges'] );
+
+	if ( $truncated ) {
+		$note = 'Showing the ' . (int) $shown . ' most connected of ' . (int) $total . ' concepts. The full set is always in your bundle.';
+	} else {
+		$linktext = $links > 0 ? ( (int) $links . ' internal ' . ( 1 === $links ? 'link' : 'links' ) ) : 'no internal links yet';
+		$note     = (int) $shown . ' concepts and ' . $linktext . '.';
+	}
+	$note .= ' Drag a node, scroll to zoom, drag the background to pan, click a node to open the page.';
 
 	$html  = '<div class="okfwp-card okfwp-graph-card">';
-	$html .= '<h2>Your knowledge graph</h2>';
-	$html .= '<p class="okfwp-note">' . (int) $count . ' concepts and ' . $linktext . '. Drag a node to explore, hover to trace its connections, click to open the page.</p>';
+	$html .= '<div class="okfwp-graph-head"><h2>Your knowledge graph</h2><div class="okfwp-graph-actions">';
+	$html .= '<div class="okfwp-graph-tools" id="okfwp-graph-tools">';
+	$html .= '<button type="button" class="button" id="okfwp-zout" title="Zoom out"><span class="dashicons dashicons-minus"></span></button>';
+	$html .= '<button type="button" class="button" id="okfwp-zin" title="Zoom in"><span class="dashicons dashicons-plus-alt2"></span></button>';
+	$html .= '<button type="button" class="button" id="okfwp-zreset">Reset</button>';
+	$html .= '</div>';
+	$html .= '<button type="button" class="button" id="okfwp-toggle">Hide</button>';
+	$html .= '</div></div>';
+	$html .= '<p class="okfwp-note">' . esc_html( $note ) . '</p>';
+	$html .= '<div id="okfwp-graph-wrap">';
 	$html .= '<svg id="okfwp-graph" class="okfwp-graph" role="img" aria-label="Knowledge graph of your content"></svg>';
 	$html .= '<div class="okfwp-legend">';
 	$html .= '<span><i class="okfwp-dot" style="background:#5291d7"></i> Post</span>';
@@ -254,21 +310,23 @@ function okfwp_admin_graph( $graph ) {
 /** Self-contained force-directed graph renderer (vanilla JS, no dependencies). */
 function okfwp_graph_js() {
 	return <<<'JS'
-(function () {
+window.okfwpInitGraph = function () {
+  if (window.__okfwpGraphReady) { return; }
   var data = window.OKFWP_GRAPH;
   var svg = document.getElementById('okfwp-graph');
   if (!svg || !data || !data.nodes || !data.nodes.length) { return; }
+  window.__okfwpGraphReady = true;
   var NS = 'http://www.w3.org/2000/svg';
   var rect = svg.getBoundingClientRect();
   var W = Math.max(320, Math.round(rect.width)) || 900;
-  var H = 420;
+  var H = 460;
   svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
 
   var showLabels = data.nodes.length <= 40;
   var nodes = data.nodes.map(function (n, i) {
     var ang = (i / data.nodes.length) * Math.PI * 2;
     return { id: n.id, title: n.title || n.id, type: n.type, url: n.url,
-      x: W / 2 + Math.cos(ang) * 140, y: H / 2 + Math.sin(ang) * 120,
+      x: W / 2 + Math.cos(ang) * 150, y: H / 2 + Math.sin(ang) * 130,
       vx: 0, vy: 0, deg: 0, fixed: false, moved: false };
   });
   var byId = {};
@@ -302,9 +360,6 @@ function okfwp_graph_js() {
       a.vx *= 0.86; a.vy *= 0.86;
       a.x += Math.max(-12, Math.min(12, a.vx));
       a.y += Math.max(-12, Math.min(12, a.vy));
-      var r = radius(a) + 4;
-      a.x = Math.max(r, Math.min(W - r, a.x));
-      a.y = Math.max(r, Math.min(H - r, a.y));
     }
   }
 
@@ -319,9 +374,14 @@ function okfwp_graph_js() {
   mpath.setAttribute('d', 'M0 0L10 5L0 10z'); mpath.setAttribute('fill', '#3f5b86');
   marker.appendChild(mpath); defs.appendChild(marker); svg.appendChild(defs);
 
+  var view = document.createElementNS(NS, 'g');
+  svg.appendChild(view);
   var gE = document.createElementNS(NS, 'g');
   var gN = document.createElementNS(NS, 'g');
-  svg.appendChild(gE); svg.appendChild(gN);
+  view.appendChild(gE); view.appendChild(gN);
+
+  var tx = 0, ty = 0, sc = 1;
+  function applyView() { view.setAttribute('transform', 'translate(' + tx + ',' + ty + ') scale(' + sc + ')'); }
 
   var edgeEls = edges.map(function () {
     var ln = document.createElementNS(NS, 'line');
@@ -392,35 +452,86 @@ function okfwp_graph_js() {
     });
   }
 
-  function toSvg(ev) {
-    var m = svg.getScreenCTM();
+  function pt(el, ev) {
+    var m = el.getScreenCTM();
     if (!m) { return { x: ev.clientX, y: ev.clientY }; }
-    return { x: (ev.clientX - m.e) / m.a, y: (ev.clientY - m.f) / m.d };
+    var inv = m.inverse();
+    return { x: inv.a * ev.clientX + inv.c * ev.clientY + inv.e, y: inv.b * ev.clientX + inv.d * ev.clientY + inv.f };
   }
-  var drag = null;
+
+  var drag = null, pan = null;
   svg.addEventListener('mousedown', function (ev) {
-    var p = toSvg(ev), best = 900, hit = null;
+    var p = pt(view, ev), best = 900, hit = null;
     nodes.forEach(function (n) {
       var dx = n.x - p.x, dy = n.y - p.y, dd = dx * dx + dy * dy;
       if (dd < best) { best = dd; hit = n; }
     });
     if (hit) { drag = hit; hit.fixed = true; hit.moved = false; }
+    else { var r = pt(svg, ev); pan = { x: r.x, y: r.y, tx: tx, ty: ty }; svg.style.cursor = 'grabbing'; }
   });
   window.addEventListener('mousemove', function (ev) {
-    if (!drag) { return; }
-    var p = toSvg(ev); drag.x = p.x; drag.y = p.y; drag.moved = true;
-    tick(); drag.x = p.x; drag.y = p.y; paint();
+    if (drag) {
+      var p = pt(view, ev); drag.x = p.x; drag.y = p.y; drag.moved = true;
+      tick(); drag.x = p.x; drag.y = p.y; paint();
+    } else if (pan) {
+      var r = pt(svg, ev); tx = pan.tx + (r.x - pan.x); ty = pan.ty + (r.y - pan.y); applyView();
+    }
   });
   window.addEventListener('mouseup', function () {
     if (drag) { drag.fixed = false; drag = null; reheat(); }
+    if (pan) { pan = null; svg.style.cursor = ''; }
   });
+
+  svg.addEventListener('wheel', function (ev) {
+    ev.preventDefault();
+    var r = pt(svg, ev);
+    var lx = (r.x - tx) / sc, ly = (r.y - ty) / sc;
+    sc = Math.max(0.2, Math.min(4, sc * (ev.deltaY < 0 ? 1.12 : 1 / 1.12)));
+    tx = r.x - lx * sc; ty = r.y - ly * sc; applyView();
+  }, { passive: false });
+
+  function zoomBy(f) {
+    var cx = W / 2, cy = H / 2, lx = (cx - tx) / sc, ly = (cy - ty) / sc;
+    sc = Math.max(0.2, Math.min(4, sc * f));
+    tx = cx - lx * sc; ty = cy - ly * sc; applyView();
+  }
+  var bIn = document.getElementById('okfwp-zin');
+  var bOut = document.getElementById('okfwp-zout');
+  var bReset = document.getElementById('okfwp-zreset');
+  if (bIn) { bIn.addEventListener('click', function () { zoomBy(1.25); }); }
+  if (bOut) { bOut.addEventListener('click', function () { zoomBy(1 / 1.25); }); }
+  if (bReset) { bReset.addEventListener('click', function () { tx = 0; ty = 0; sc = 1; applyView(); }); }
 
   function reheat() { var f = 0; (function r() { tick(); paint(); if (f++ < 60) { requestAnimationFrame(r); } })(); }
 
-  var k; for (k = 0; k < 280; k++) { tick(); }
-  paint();
+  var k; for (k = 0; k < 300; k++) { tick(); }
+  paint(); applyView();
   var frames = 0;
   (function loop() { tick(); paint(); if (frames++ < 150) { requestAnimationFrame(loop); } })();
+};
+
+(function () {
+  var data = window.OKFWP_GRAPH || { nodes: [] };
+  var wrap = document.getElementById('okfwp-graph-wrap');
+  var tools = document.getElementById('okfwp-graph-tools');
+  var btn = document.getElementById('okfwp-toggle');
+  if (!wrap || !btn) { return; }
+  var key = 'okfwp_graph_open';
+  var pref = null;
+  try { pref = window.localStorage.getItem(key); } catch (e) {}
+  var open = pref === null ? (data.nodes.length <= 150) : (pref === '1');
+  function apply() {
+    wrap.style.display = open ? '' : 'none';
+    if (tools) { tools.style.display = open ? '' : 'none'; }
+    btn.textContent = open ? 'Hide' : 'Show';
+    if (open) { window.okfwpInitGraph(); }
+  }
+  btn.addEventListener('click', function () {
+    open = !open;
+    try { window.localStorage.setItem(key, open ? '1' : '0'); } catch (e) {}
+    apply();
+  });
+  apply();
 })();
 JS;
 }
