@@ -3,7 +3,7 @@
  * Plugin Name:       OKF for WordPress
  * Plugin URI:        https://suganthan.com/okf-generator/
  * Description:       Generate and auto-serve an Open Knowledge Format (OKF) bundle of your content for AI agents at /okf/.
- * Version:           0.1.0
+ * Version:           0.2.0
  * Requires at least: 6.0
  * Requires PHP:      7.4
  * Author:            Suganthan Mohanadasan
@@ -13,37 +13,357 @@
  * Text Domain:       okf-for-wordpress
  */
 
-// Block direct access. Every WordPress plugin file starts with this.
+// Block direct access.
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'OKFWP_VERSION', '0.1.0' );
+define( 'OKFWP_VERSION', '0.2.0' );
 
-/**
- * Phase 1: register an admin menu so we can see the plugin is installed,
- * active, and running. The real generator UI replaces this page in Phase 4.
- */
+/* -------------------------------------------------------------------------
+ * Admin menu + page
+ * ---------------------------------------------------------------------- */
+
 add_action( 'admin_menu', function () {
 	add_menu_page(
-		'OKF for WordPress',       // browser tab / page title
-		'OKF',                     // label in the left admin menu
-		'manage_options',          // only admins can see it
-		'okf-for-wordpress',       // page slug (the ?page= value)
-		'okfwp_render_admin_page', // function that prints the page
-		'dashicons-share-alt',     // menu icon
-		80                         // menu position
+		'OKF for WordPress',
+		'OKF',
+		'manage_options',
+		'okf-for-wordpress',
+		'okfwp_render_admin_page',
+		'dashicons-share-alt',
+		80
 	);
 } );
 
-/**
- * Prints the admin page. Plain HTML for now.
- */
 function okfwp_render_admin_page() {
-	echo '<div class="wrap">';
-	echo '<h1>OKF for WordPress</h1>';
-	echo '<p><strong>Phase 1 is working.</strong> The plugin is installed and active.</p>';
-	echo '<p>Next up: turning your published posts and pages into an Open Knowledge Format bundle, then serving it at <code>/okf/</code>.</p>';
-	echo '<p style="color:#666">Version ' . esc_html( OKFWP_VERSION ) . '</p>';
+	echo '<div class="wrap"><h1>OKF for WordPress</h1>';
+	echo '<p>Generate an Open Knowledge Format bundle from your published posts and pages. This phase previews it. Serving it at <code>/okf/</code> comes next.</p>';
+
+	echo '<form method="post">';
+	wp_nonce_field( 'okfwp_generate' );
+	echo '<p><button class="button button-primary" name="okfwp_generate" value="1">Generate bundle (preview)</button></p>';
+	echo '</form>';
+
+	if ( isset( $_POST['okfwp_generate'] ) && check_admin_referer( 'okfwp_generate' ) ) {
+		$bundle = okfwp_build_bundle();
+		$s      = $bundle['stats'];
+
+		echo '<h2>Result</h2>';
+		echo '<p>Generated <strong>' . (int) $s['concepts'] . '</strong> concepts from ' . (int) $s['posts'] . ' published posts and pages, with <strong>' . (int) $s['edges'] . '</strong> internal links mapped into the graph.</p>';
+
+		$index = '';
+		$first = '';
+		$first_path = '';
+		foreach ( $bundle['files'] as $f ) {
+			if ( 'index.md' === $f['path'] ) {
+				$index = $f['content'];
+			} elseif ( '' === $first && 'log.md' !== $f['path'] ) {
+				$first      = $f['content'];
+				$first_path = $f['path'];
+			}
+		}
+
+		$pre = 'style="background:#fff;border:1px solid #ccd0d4;padding:12px;overflow:auto;max-height:320px;white-space:pre-wrap"';
+		echo '<h3><code>index.md</code></h3><pre ' . $pre . '>' . esc_html( $index ) . '</pre>';
+		if ( $first ) {
+			echo '<h3>First concept: <code>' . esc_html( $first_path ) . '</code></h3><pre ' . $pre . '>' . esc_html( $first ) . '</pre>';
+		}
+	}
+
 	echo '</div>';
+}
+
+/* -------------------------------------------------------------------------
+ * The generator (port of the JS engine, reading from WordPress)
+ * ---------------------------------------------------------------------- */
+
+/**
+ * Build the whole OKF bundle from published posts + pages.
+ * Returns [ 'files' => [ ['path','content'], ... ], 'graph' => [...], 'stats' => [...] ].
+ */
+function okfwp_build_bundle() {
+	$query = new WP_Query( array(
+		'post_type'      => array( 'post', 'page' ),
+		'post_status'    => 'publish',
+		'posts_per_page' => -1,
+		'orderby'        => 'date',
+		'order'          => 'DESC',
+		'no_found_rows'  => true,
+	) );
+	$posts = $query->posts;
+
+	// First pass: assign a stable concept id (filename) per post and map permalink -> id.
+	$used          = array( 'index' => true, 'log' => true ); // reserve OKF root filenames
+	$id_by_link    = array();
+	$concepts      = array();
+	foreach ( $posts as $p ) {
+		$id                          = okfwp_safe_id( $p->post_name ? $p->post_name : ( 'post-' . $p->ID ), $used );
+		$used[ $id ]                 = true;
+		$permalink                   = trailingslashit( get_permalink( $p ) );
+		$id_by_link[ okfwp_norm_url( $permalink ) ] = $id;
+		$concepts[]                  = array( 'post' => $p, 'id' => $id, 'permalink' => $permalink );
+	}
+
+	$files   = array();
+	$nodes   = array();
+	$edges   = array();
+	$entries = array(); // for index.md + log.md
+
+	foreach ( $concepts as $c ) {
+		$p     = $c['post'];
+		$title = get_the_title( $p );
+		$type  = ( 'page' === $p->post_type ) ? 'Page' : 'Article';
+		$desc  = okfwp_description( $p );
+		$tags  = okfwp_tags( $p );
+		$ts    = get_post_modified_time( 'c', true, $p ); // ISO 8601, UTC
+
+		$body = okfwp_html_to_markdown( apply_filters( 'the_content', $p->post_content ) );
+		$body = okfwp_link_graph( $body, $c['id'], $id_by_link, $edges );
+
+		$fm      = okfwp_frontmatter( $type, $title, $desc, $c['permalink'], $tags, $ts );
+		$heading = preg_match( '/^\s*#{1,6}\s/', $body ) ? '' : ( '# ' . $title . "\n\n" );
+
+		$files[] = array( 'path' => $c['id'] . '.md', 'content' => $fm . "\n\n" . $heading . $body . "\n" );
+		$nodes[] = array( 'id' => $c['id'], 'title' => $title, 'type' => $type );
+		$entries[] = array( 'id' => $c['id'], 'title' => $title, 'desc' => $desc, 'date' => substr( (string) $ts, 0, 10 ) );
+	}
+
+	$files[] = array( 'path' => 'index.md', 'content' => okfwp_index_md( $entries ) );
+	$log     = okfwp_log_md( $entries );
+	if ( $log ) {
+		$files[] = array( 'path' => 'log.md', 'content' => $log );
+	}
+
+	return array(
+		'files' => $files,
+		'graph' => array( 'nodes' => $nodes, 'edges' => $edges ),
+		'stats' => array( 'posts' => count( $posts ), 'concepts' => count( $nodes ), 'edges' => count( $edges ) ),
+	);
+}
+
+/** A page/post description: Rank Math, then Yoast, then the excerpt. */
+function okfwp_description( $p ) {
+	$d = get_post_meta( $p->ID, 'rank_math_description', true );
+	if ( ! $d ) {
+		$d = get_post_meta( $p->ID, '_yoast_wpseo_metadesc', true );
+	}
+	if ( ! $d ) {
+		$d = get_the_excerpt( $p );
+	}
+	return trim( preg_replace( '/\s+/', ' ', wp_strip_all_tags( (string) $d ) ) );
+}
+
+/** Tags + categories, deduped, capped at 12. */
+function okfwp_tags( $p ) {
+	$tags = array();
+	$t    = get_the_tags( $p->ID );
+	if ( is_array( $t ) ) {
+		foreach ( $t as $term ) {
+			$tags[] = $term->name;
+		}
+	}
+	$cats = get_the_category( $p->ID );
+	if ( is_array( $cats ) ) {
+		foreach ( $cats as $cat ) {
+			if ( 'Uncategorized' !== $cat->name ) {
+				$tags[] = $cat->name;
+			}
+		}
+	}
+	$tags = array_values( array_unique( array_filter( array_map( 'trim', $tags ) ) ) );
+	return array_slice( $tags, 0, 12 );
+}
+
+/** Build a unique, filesystem-safe concept id. */
+function okfwp_safe_id( $raw, $used ) {
+	$id = sanitize_title( $raw );
+	if ( ! $id ) {
+		$id = 'page';
+	}
+	$base = $id;
+	$n    = 2;
+	while ( isset( $used[ $id ] ) ) {
+		$id = $base . '-' . $n;
+		$n++;
+	}
+	return $id;
+}
+
+/** Normalise a URL for matching (drop fragment + trailing slash). */
+function okfwp_norm_url( $u ) {
+	$u = preg_replace( '/#.*$/', '', (string) $u );
+	return rtrim( $u, '/' );
+}
+
+/** YAML-quote a string. */
+function okfwp_yaml( $s ) {
+	return '"' . str_replace( array( '\\', '"' ), array( '\\\\', '\\"' ), (string) $s ) . '"';
+}
+
+/** Assemble a concept's YAML frontmatter block. */
+function okfwp_frontmatter( $type, $title, $desc, $url, $tags, $ts ) {
+	$lines   = array( '---', 'type: ' . okfwp_yaml( $type ), 'title: ' . okfwp_yaml( $title ) );
+	if ( $desc ) {
+		$lines[] = 'description: ' . okfwp_yaml( $desc );
+	}
+	$lines[] = 'resource: ' . okfwp_yaml( $url );
+	if ( ! empty( $tags ) ) {
+		$lines[] = 'tags: [' . implode( ', ', array_map( 'okfwp_yaml', $tags ) ) . ']';
+	}
+	if ( $ts ) {
+		$lines[] = 'timestamp: ' . $ts;
+	}
+	$lines[] = '---';
+	return implode( "\n", $lines );
+}
+
+/** Rewrite internal links to /<id>.md and collect graph edges (by reference). */
+function okfwp_link_graph( $body, $source_id, $id_by_link, &$edges ) {
+	return preg_replace_callback(
+		'/\]\((https?:\/\/[^)\s]+)\)/',
+		function ( $m ) use ( $source_id, $id_by_link, &$edges ) {
+			$tid = isset( $id_by_link[ okfwp_norm_url( $m[1] ) ] ) ? $id_by_link[ okfwp_norm_url( $m[1] ) ] : null;
+			if ( $tid && $tid !== $source_id ) {
+				$edges[] = array( 'source' => $source_id, 'target' => $tid );
+				return '](/' . $tid . '.md)';
+			}
+			return $m[0];
+		},
+		$body
+	);
+}
+
+/** Convert rendered HTML to clean markdown (DOM walk, no dependencies). */
+function okfwp_html_to_markdown( $html ) {
+	$html = trim( (string) $html );
+	if ( '' === $html ) {
+		return '';
+	}
+	$dom = new DOMDocument();
+	libxml_use_internal_errors( true );
+	$dom->loadHTML( '<?xml encoding="utf-8"?><div id="okfwp-root">' . $html . '</div>' );
+	libxml_clear_errors();
+	$root = $dom->getElementById( 'okfwp-root' );
+	$md   = $root ? okfwp_walk( $root ) : '';
+
+	// Tidy whitespace.
+	$md = preg_replace( "/[ \t]+/", ' ', $md );
+	$md = preg_replace( "/ *\n */", "\n", $md );
+	$md = preg_replace( "/\n{3,}/", "\n\n", $md );
+	return trim( $md );
+}
+
+/** Recursive DOM-to-markdown walker. */
+function okfwp_walk( $node ) {
+	$out = '';
+	foreach ( $node->childNodes as $child ) {
+		if ( XML_TEXT_NODE === $child->nodeType ) {
+			$out .= $child->nodeValue;
+			continue;
+		}
+		if ( XML_ELEMENT_NODE !== $child->nodeType ) {
+			continue;
+		}
+		$tag = strtolower( $child->nodeName );
+		switch ( $tag ) {
+			case 'script':
+			case 'style':
+			case 'noscript':
+			case 'svg':
+			case 'form':
+			case 'nav':
+				break; // skip entirely
+			case 'h1':
+			case 'h2':
+			case 'h3':
+			case 'h4':
+			case 'h5':
+			case 'h6':
+				$out .= "\n\n" . str_repeat( '#', (int) substr( $tag, 1 ) ) . ' ' . trim( okfwp_walk( $child ) ) . "\n\n";
+				break;
+			case 'p':
+				$out .= "\n\n" . okfwp_walk( $child ) . "\n\n";
+				break;
+			case 'br':
+				$out .= "\n";
+				break;
+			case 'ul':
+			case 'ol':
+				$out .= "\n" . okfwp_walk( $child ) . "\n";
+				break;
+			case 'li':
+				$out .= "\n- " . trim( okfwp_walk( $child ) );
+				break;
+			case 'blockquote':
+				$out .= "\n\n> " . trim( okfwp_walk( $child ) ) . "\n\n";
+				break;
+			case 'pre':
+				$out .= "\n\n```\n" . trim( $child->textContent ) . "\n```\n\n";
+				break;
+			case 'code':
+				$out .= '`' . $child->textContent . '`';
+				break;
+			case 'a':
+				$href = $child->getAttribute( 'href' );
+				$text = okfwp_walk( $child );
+				$out .= ( $href && '' !== trim( $text ) ) ? '[' . $text . '](' . $href . ')' : $text;
+				break;
+			case 'img':
+				$src = $child->getAttribute( 'src' );
+				if ( $src ) {
+					$out .= "\n\n![" . str_replace( array( '[', ']' ), '', $child->getAttribute( 'alt' ) ) . '](' . $src . ")\n\n";
+				}
+				break;
+			case 'strong':
+			case 'b':
+				$out .= '**' . okfwp_walk( $child ) . '**';
+				break;
+			case 'em':
+			case 'i':
+				$out .= '*' . okfwp_walk( $child ) . '*';
+				break;
+			default:
+				$out .= okfwp_walk( $child ); // div, span, figure, etc.: just descend
+		}
+	}
+	return $out;
+}
+
+/** The root index.md (lists every concept). */
+function okfwp_index_md( $entries ) {
+	$site  = wp_parse_url( home_url(), PHP_URL_HOST );
+	$lines = array( '---', 'okf_version: "0.1"', '---', '', '# Knowledge Bundle for ' . $site, '', 'An OKF v0.1 bundle generated from ' . $site . ' by the OKF for WordPress plugin.', '', '# Concepts', '' );
+
+	$sorted = $entries;
+	usort( $sorted, function ( $a, $b ) {
+		return strcmp( $a['id'], $b['id'] );
+	} );
+	foreach ( $sorted as $e ) {
+		$lines[] = '* [' . $e['title'] . '](' . $e['id'] . '.md)' . ( $e['desc'] ? ' - ' . $e['desc'] : '' );
+	}
+	return implode( "\n", $lines ) . "\n";
+}
+
+/** log.md grouped by modified date, newest first. */
+function okfwp_log_md( $entries ) {
+	$by_date = array();
+	foreach ( $entries as $e ) {
+		if ( $e['date'] ) {
+			$by_date[ $e['date'] ][] = $e;
+		}
+	}
+	if ( empty( $by_date ) ) {
+		return '';
+	}
+	krsort( $by_date );
+	$lines = array( '# Update Log', '' );
+	foreach ( $by_date as $date => $items ) {
+		$lines[] = '## ' . $date;
+		foreach ( $items as $e ) {
+			$lines[] = '* **Update**: [' . $e['title'] . '](/' . $e['id'] . '.md)';
+		}
+		$lines[] = '';
+	}
+	return implode( "\n", $lines );
 }
