@@ -3,7 +3,7 @@
  * Plugin Name:       OKF for WordPress
  * Plugin URI:        https://suganthan.com/okf-generator/
  * Description:       Generate and auto-serve an Open Knowledge Format (OKF) bundle of your content for AI agents at /okf/.
- * Version:           0.4.0
+ * Version:           1.0.0
  * Requires at least: 6.0
  * Requires PHP:      7.4
  * Author:            Suganthan Mohanadasan
@@ -18,7 +18,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'OKFWP_VERSION', '0.4.0' );
+define( 'OKFWP_VERSION', '1.0.0' );
 
 /* -------------------------------------------------------------------------
  * Admin menu + page
@@ -510,6 +510,22 @@ window.okfwpInitGraph = function () {
 
   var tx = 0, ty = 0, sc = 1;
   function applyView() { view.setAttribute('transform', 'translate(' + tx + ',' + ty + ') scale(' + sc + ')'); }
+  function fitView() {
+    if (!nodes.length) { return; }
+    var minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    nodes.forEach(function (n) {
+      var r = radius(n) + 22;
+      if (n.x - r < minX) { minX = n.x - r; }
+      if (n.y - r < minY) { minY = n.y - r; }
+      if (n.x + r > maxX) { maxX = n.x + r; }
+      if (n.y + r > maxY) { maxY = n.y + r; }
+    });
+    var bw = Math.max(1, maxX - minX), bh = Math.max(1, maxY - minY), pad = 36;
+    sc = Math.max(0.2, Math.min(2.2, Math.min((W - pad * 2) / bw, (H - pad * 2) / bh)));
+    tx = (W - bw * sc) / 2 - minX * sc;
+    ty = (H - bh * sc) / 2 - minY * sc;
+    applyView();
+  }
 
   var edgeEls = edges.map(function () {
     var ln = document.createElementNS(NS, 'line');
@@ -628,14 +644,12 @@ window.okfwpInitGraph = function () {
   var bReset = document.getElementById('okfwp-zreset');
   if (bIn) { bIn.addEventListener('click', function () { zoomBy(1.25); }); }
   if (bOut) { bOut.addEventListener('click', function () { zoomBy(1 / 1.25); }); }
-  if (bReset) { bReset.addEventListener('click', function () { tx = 0; ty = 0; sc = 1; applyView(); }); }
+  if (bReset) { bReset.addEventListener('click', function () { fitView(); }); }
 
   function reheat() { var f = 0; (function r() { tick(); paint(); if (f++ < 60) { requestAnimationFrame(r); } })(); }
 
-  var k; for (k = 0; k < 300; k++) { tick(); }
-  paint(); applyView();
-  var frames = 0;
-  (function loop() { tick(); paint(); if (frames++ < 150) { requestAnimationFrame(loop); } })();
+  var k; for (k = 0; k < 350; k++) { tick(); }
+  paint(); fitView();
 };
 
 (function () {
@@ -785,12 +799,6 @@ function okfwp_safe_id( $raw, $used ) {
 		$n++;
 	}
 	return $id;
-}
-
-/** Normalise a URL for matching (drop fragment + trailing slash). */
-function okfwp_norm_url( $u ) {
-	$u = preg_replace( '/#.*$/', '', (string) $u );
-	return rtrim( $u, '/' );
 }
 
 /** YAML-quote a string. */
