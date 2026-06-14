@@ -134,8 +134,8 @@ function okfwp_render_admin_page() {
 	$x_icon  = '<svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>';
 	$li_icon = '<svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true"><path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.062 2.062 0 01-2.063-2.065 2.064 2.064 0 112.063 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.225 0z"/></svg>';
 	echo '<p class="okfwp-social">';
-	echo '<a href="https://x.com/suganthan" target="_blank" rel="noopener">' . $x_icon . 'X</a>';
-	echo '<a href="https://www.linkedin.com/in/suganthan-mohanadasan/" target="_blank" rel="noopener">' . $li_icon . 'LinkedIn</a>';
+	echo '<a href="https://x.com/suganthan" target="_blank" rel="noopener" title="X" aria-label="Suganthan on X">' . $x_icon . '</a>';
+	echo '<a href="https://www.linkedin.com/in/suganthan-mohanadasan/" target="_blank" rel="noopener" title="LinkedIn" aria-label="Suganthan on LinkedIn">' . $li_icon . '</a>';
 	echo '</p>';
 	echo '</div>';
 
@@ -217,15 +217,16 @@ function okfwp_admin_styles() {
 .okfwp-legend{display:flex;gap:18px;flex-wrap:wrap;margin:11px 2px 0;font-size:12px;color:#646970}
 .okfwp-legend span{display:inline-flex;align-items:center;gap:6px}
 .okfwp-dot{display:inline-block;width:10px;height:10px;border-radius:50%}
-.okfwp-social{display:flex;gap:16px;margin:12px 0 0;font-size:13px}
-.okfwp-social a{display:inline-flex;align-items:center;gap:6px;text-decoration:none;font-weight:600;color:#2c5e9c}
-.okfwp-social svg{display:block;flex:none}
+.okfwp-social{display:flex;gap:14px;margin:14px 0 0;align-items:center}
+.okfwp-social a{display:inline-flex;color:#50575e}
+.okfwp-social a:hover{color:#2c5e9c}
+.okfwp-social svg{display:block;width:18px;height:18px}
 .okfwp-graph-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:6px}
 .okfwp-graph-head h2{margin:0}
 .okfwp-graph-actions{display:flex;gap:6px;align-items:center}
 .okfwp-graph-tools{display:flex;gap:6px;align-items:center}
-.okfwp-graph-tools .button{display:inline-flex;align-items:center;justify-content:center;min-height:30px;padding:0 8px}
-.okfwp-graph-tools .dashicons{width:18px;height:18px;font-size:18px;line-height:1.2}
+.okfwp-graph-tools .button{min-width:34px;text-align:center}
+.okfwp-graph-tools #okfwp-zin,.okfwp-graph-tools #okfwp-zout{font-size:16px}
 </style>
 CSS;
 }
@@ -288,8 +289,8 @@ function okfwp_admin_graph( $graph ) {
 	$html  = '<div class="okfwp-card okfwp-graph-card">';
 	$html .= '<div class="okfwp-graph-head"><h2>Your knowledge graph</h2><div class="okfwp-graph-actions">';
 	$html .= '<div class="okfwp-graph-tools" id="okfwp-graph-tools">';
-	$html .= '<button type="button" class="button" id="okfwp-zout" title="Zoom out"><span class="dashicons dashicons-minus"></span></button>';
-	$html .= '<button type="button" class="button" id="okfwp-zin" title="Zoom in"><span class="dashicons dashicons-plus-alt2"></span></button>';
+	$html .= '<button type="button" class="button" id="okfwp-zout" title="Zoom out" aria-label="Zoom out">&minus;</button>';
+	$html .= '<button type="button" class="button" id="okfwp-zin" title="Zoom in" aria-label="Zoom in">+</button>';
 	$html .= '<button type="button" class="button" id="okfwp-zreset">Reset</button>';
 	$html .= '</div>';
 	$html .= '<button type="button" class="button" id="okfwp-toggle">Hide</button>';
