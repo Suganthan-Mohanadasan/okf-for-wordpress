@@ -3,7 +3,7 @@
  * Plugin Name:       OKF for WordPress
  * Plugin URI:        https://suganthan.com/okf-generator/
  * Description:       Generate and auto-serve an Open Knowledge Format (OKF) bundle of your content for AI agents at /okf/.
- * Version:           1.0.0
+ * Version:           1.0.1
  * Requires at least: 6.0
  * Requires PHP:      7.4
  * Author:            Suganthan Mohanadasan
@@ -18,7 +18,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'OKFWP_VERSION', '1.0.0' );
+define( 'OKFWP_VERSION', '1.0.1' );
 
 /* -------------------------------------------------------------------------
  * Admin menu + page
@@ -1005,9 +1005,17 @@ function okfwp_store_bundle() {
 /** Pretty URLs: /okf/ and /okf/<file>.md route to the okf query var. */
 function okfwp_add_rewrite_rules() {
 	add_rewrite_rule( '^okf/?$', 'index.php?okf=index.md', 'top' );
-	add_rewrite_rule( '^okf/([A-Za-z0-9._-]+)$', 'index.php?okf=$matches[1]', 'top' );
+	add_rewrite_rule( '^okf/([A-Za-z0-9._-]+)/?$', 'index.php?okf=$matches[1]', 'top' );
 }
-add_action( 'init', 'okfwp_add_rewrite_rules' );
+add_action( 'init', function () {
+	okfwp_add_rewrite_rules();
+	// Flush once per version, so the /okf/ rules self-heal if the activation
+	// flush was missed (manual file install, update over FTP, cached rules).
+	if ( get_option( 'okfwp_rewrite_version' ) !== OKFWP_VERSION ) {
+		flush_rewrite_rules();
+		update_option( 'okfwp_rewrite_version', OKFWP_VERSION );
+	}
+} );
 
 /** Make ?okf= a recognised query variable (works even without pretty permalinks). */
 add_filter( 'query_vars', function ( $vars ) {
@@ -1016,7 +1024,7 @@ add_filter( 'query_vars', function ( $vars ) {
 } );
 
 /** Serve a bundle file when the okf query var is present. */
-add_action( 'template_redirect', 'okfwp_maybe_serve' );
+add_action( 'template_redirect', 'okfwp_maybe_serve', 0 ); // before redirect_canonical (10), so .md files do not get slash-redirected
 function okfwp_maybe_serve() {
 	$file = get_query_var( 'okf' );
 	if ( '' === $file || null === $file ) {
