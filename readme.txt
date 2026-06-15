@@ -4,7 +4,7 @@ Tags: ai, llm, seo, answer engine optimization, knowledge graph
 Requires at least: 6.0
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.0.1
+Stable tag: 1.0.2
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -71,6 +71,9 @@ No. Everything is generated and served from your own site. There are no external
 
 == Changelog ==
 
+= 1.0.2 =
+* Code quality pass for the plugin directory: escape all admin output at the point of output, sanitise settings input, and resolve Plugin Check findings
+
 = 1.0.1 =
 * Rewrite rules now flush automatically when the version changes, so /okf/ works without re-saving permalinks after install or update
 * Concept files serve directly on sites with trailing-slash permalinks, instead of taking a 301 redirect first
@@ -83,6 +86,9 @@ No. Everything is generated and served from your own site. There are no external
 * Settings: post types, exclusions, skip noindex, bundle title and description, graph node limit
 
 == Upgrade Notice ==
+
+= 1.0.2 =
+Code quality pass for the WordPress.org directory. No functional changes.
 
 = 1.0.1 =
 Fixes the /okf/ address on some installs without needing a permalink re-save.

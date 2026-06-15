@@ -3,7 +3,7 @@
  * Plugin Name:       Open Knowledge Format
  * Plugin URI:        https://suganthan.com/okf-generator/
  * Description:       Generate and auto-serve an Open Knowledge Format (OKF) bundle of your content for AI agents at /okf/.
- * Version:           1.0.1
+ * Version:           1.0.2
  * Requires at least: 6.0
  * Requires PHP:      7.4
  * Author:            Suganthan Mohanadasan
@@ -18,7 +18,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'OKFWP_VERSION', '1.0.1' );
+define( 'OKFWP_VERSION', '1.0.2' );
 
 /* -------------------------------------------------------------------------
  * Admin menu + page
@@ -84,9 +84,9 @@ function okfwp_is_noindex( $p ) {
 function okfwp_render_settings_page() {
 	$saved = false;
 	if ( isset( $_POST['okfwp_save_settings'] ) && check_admin_referer( 'okfwp_settings' ) ) {
-		$pt  = ( isset( $_POST['post_types'] ) && is_array( $_POST['post_types'] ) ) ? $_POST['post_types'] : array();
+		$pt  = ( isset( $_POST['post_types'] ) && is_array( $_POST['post_types'] ) ) ? array_map( 'sanitize_key', wp_unslash( $_POST['post_types'] ) ) : array();
 		$ids = array();
-		$raw = isset( $_POST['exclude_ids'] ) ? wp_unslash( $_POST['exclude_ids'] ) : '';
+		$raw = isset( $_POST['exclude_ids'] ) ? sanitize_text_field( wp_unslash( $_POST['exclude_ids'] ) ) : '';
 		foreach ( preg_split( '/[\s,]+/', (string) $raw ) as $tok ) {
 			if ( is_numeric( $tok ) ) {
 				$ids[] = (int) $tok;
@@ -98,7 +98,7 @@ function okfwp_render_settings_page() {
 			'skip_noindex' => isset( $_POST['skip_noindex'] ) ? 1 : 0,
 			'bundle_title' => sanitize_text_field( wp_unslash( isset( $_POST['bundle_title'] ) ? $_POST['bundle_title'] : '' ) ),
 			'bundle_desc'  => sanitize_text_field( wp_unslash( isset( $_POST['bundle_desc'] ) ? $_POST['bundle_desc'] : '' ) ),
-			'graph_cap'    => max( 10, min( 1000, (int) ( isset( $_POST['graph_cap'] ) ? $_POST['graph_cap'] : 150 ) ) ),
+			'graph_cap'    => max( 10, min( 1000, isset( $_POST['graph_cap'] ) ? absint( wp_unslash( $_POST['graph_cap'] ) ) : 150 ) ),
 		);
 		update_option( 'okfwp_settings', $settings );
 		okfwp_store_bundle();
@@ -124,8 +124,7 @@ function okfwp_render_settings_page() {
 	$types = get_post_types( array( 'public' => true ), 'objects' );
 	unset( $types['attachment'] );
 	foreach ( $types as $key => $obj ) {
-		$checked = in_array( $key, $s['post_types'], true ) ? ' checked' : '';
-		echo '<label><input type="checkbox" name="post_types[]" value="' . esc_attr( $key ) . '"' . $checked . '> ' . esc_html( $obj->labels->name ) . ' <code>' . esc_html( $key ) . '</code></label>';
+		echo '<label><input type="checkbox" name="post_types[]" value="' . esc_attr( $key ) . '"' . checked( in_array( $key, $s['post_types'], true ), true, false ) . '> ' . esc_html( $obj->labels->name ) . ' <code>' . esc_html( $key ) . '</code></label>';
 	}
 	echo '</div><p class="desc">Which post types become OKF concepts. Only published items are ever included.</p></div>';
 
@@ -210,9 +209,9 @@ function okfwp_render_admin_page() {
 	// Serving card.
 	echo '<div class="okfwp-card"><h2>Serving</h2>';
 	echo '<p class="okfwp-note">Your bundle is served live here:</p>';
-	echo '<a class="okfwp-url okfwp-mono" href="' . $index_url . '" target="_blank" rel="noopener">' . $index_url . '</a>';
+	echo '<a class="okfwp-url okfwp-mono" href="' . esc_url( $index_url ) . '" target="_blank" rel="noopener">' . esc_html( $index_url ) . '</a>';
 	echo '<p class="okfwp-note">On sites without pretty permalinks, use this address instead:</p>';
-	echo '<a class="okfwp-url okfwp-mono" href="' . $fallback . '" target="_blank" rel="noopener">' . $fallback . '</a>';
+	echo '<a class="okfwp-url okfwp-mono" href="' . esc_url( $fallback ) . '" target="_blank" rel="noopener">' . esc_html( $fallback ) . '</a>';
 	echo '</div>';
 
 	// Preview card.
@@ -255,8 +254,8 @@ function okfwp_render_admin_page() {
 	$x_icon  = '<svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>';
 	$li_icon = '<svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true"><path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.062 2.062 0 01-2.063-2.065 2.064 2.064 0 112.063 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.225 0z"/></svg>';
 	echo '<p class="okfwp-social">';
-	echo '<a href="https://x.com/suganthan" target="_blank" rel="noopener" title="X" aria-label="Suganthan on X">' . $x_icon . '</a>';
-	echo '<a href="https://www.linkedin.com/in/suganthan-mohanadasan/" target="_blank" rel="noopener" title="LinkedIn" aria-label="Suganthan on LinkedIn">' . $li_icon . '</a>';
+	echo '<a href="https://x.com/suganthan" target="_blank" rel="noopener" title="X" aria-label="Suganthan on X">' . $x_icon . '</a>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static hardcoded SVG icon
+	echo '<a href="https://www.linkedin.com/in/suganthan-mohanadasan/" target="_blank" rel="noopener" title="LinkedIn" aria-label="Suganthan on LinkedIn">' . $li_icon . '</a>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static hardcoded SVG icon
 	echo '</p>';
 	echo '</div>';
 
@@ -272,7 +271,7 @@ function okfwp_render_admin_page() {
 	echo '</div>'; // .okfwp-side
 	echo '</div>'; // .okfwp-cols
 
-	echo '<p class="okfwp-foot okfwp-mono">OKF for WordPress v' . $version . ' &middot; Built by Suganthan Mohanadasan &middot; GPL v2 or later</p>';
+	echo '<p class="okfwp-foot okfwp-mono">Open Knowledge Format v' . esc_html( $version ) . ' &middot; Built by Suganthan Mohanadasan &middot; GPL v2 or later</p>';
 
 	echo '</div>'; // .wrap
 }
@@ -729,7 +728,7 @@ function okfwp_build_bundle() {
 		$tags  = okfwp_tags( $p );
 		$ts    = get_post_modified_time( 'c', true, $p ); // ISO 8601, UTC
 
-		$body = okfwp_html_to_markdown( apply_filters( 'the_content', $p->post_content ) );
+		$body = okfwp_html_to_markdown( apply_filters( 'the_content', $p->post_content ) ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- intentionally applying WordPress core's the_content filter
 		$body = okfwp_link_graph( $body, $c['id'], $id_by_postid, $edges );
 
 		$fm      = okfwp_frontmatter( $type, $title, $desc, $c['permalink'], $tags, $ts );
