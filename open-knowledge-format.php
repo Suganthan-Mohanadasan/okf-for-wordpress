@@ -770,6 +770,7 @@ function okfwp_link_audit( $graph ) {
 		$id     = $n['id'];
 		$rows[] = array(
 			'title'    => isset( $n['title'] ) ? $n['title'] : $id,
+			'url'      => isset( $n['url'] ) ? $n['url'] : '',
 			'type'     => isset( $n['type'] ) ? $n['type'] : '',
 			'post_id'  => isset( $n['post_id'] ) ? (int) $n['post_id'] : 0,
 			'inbound'  => $in_count[ $id ],
@@ -806,8 +807,8 @@ function okfwp_link_audit( $graph ) {
 					continue;
 				}
 				$opps[] = array(
-					'a'      => array( 'title' => $a['title'], 'post_id' => isset( $a['post_id'] ) ? (int) $a['post_id'] : 0 ),
-					'b'      => array( 'title' => $b['title'], 'post_id' => isset( $b['post_id'] ) ? (int) $b['post_id'] : 0 ),
+					'a'      => array( 'title' => $a['title'], 'post_id' => isset( $a['post_id'] ) ? (int) $a['post_id'] : 0, 'url' => isset( $a['url'] ) ? $a['url'] : '' ),
+					'b'      => array( 'title' => $b['title'], 'post_id' => isset( $b['post_id'] ) ? (int) $b['post_id'] : 0, 'url' => isset( $b['url'] ) ? $b['url'] : '' ),
 					'shared' => $shared,
 					'score'  => count( $shared ),
 				);
@@ -851,6 +852,9 @@ function okfwp_audit_metric_table( $rows ) {
 function okfwp_audit_body( $audit ) {
 	$avg = $audit['concepts'] > 0 ? round( $audit['edges'] / $audit['concepts'], 1 ) : 0;
 
+	$orphans_csv = esc_url( add_query_arg( array( 'action' => 'okfwp_audit_export', 'report' => 'orphans', '_wpnonce' => wp_create_nonce( 'okfwp_audit_export' ) ), admin_url( 'admin-post.php' ) ) );
+	$opps_csv    = esc_url( add_query_arg( array( 'action' => 'okfwp_audit_export', 'report' => 'opportunities', '_wpnonce' => wp_create_nonce( 'okfwp_audit_export' ) ), admin_url( 'admin-post.php' ) ) );
+
 	$h  = '<div class="okfwp-card">';
 	$h .= '<h2>Internal link audit</h2>';
 	$h .= '<p class="okfwp-note">What the link graph behind your OKF bundle reveals. It counts links inside your published content, not menus, widgets, or related-post blocks. ' . (int) $audit['concepts'] . ' concepts, ' . (int) $audit['edges'] . ' internal links.</p>';
@@ -865,6 +869,7 @@ function okfwp_audit_body( $audit ) {
 	if ( empty( $audit['orphans'] ) ) {
 		$h .= '<p class="okfwp-note">None. Every page has at least one internal link pointing to it.</p>';
 	} else {
+		$h .= '<p style="margin:0 0 12px"><a class="button" href="' . $orphans_csv . '">Download orphans (CSV)</a></p>';
 		$h .= '<table class="okfwp-table"><thead><tr><th>Page</th><th>Type</th><th>Links out</th></tr></thead><tbody>';
 		foreach ( $audit['orphans'] as $r ) {
 			$h .= '<tr><td>' . okfwp_audit_link( $r ) . '</td><td>' . esc_html( $r['type'] ) . '</td><td>' . (int) $r['outbound'] . '</td></tr>';
@@ -896,6 +901,7 @@ function okfwp_audit_body( $audit ) {
 	if ( empty( $audit['opps'] ) ) {
 		$h .= '<p class="okfwp-note">None found. Either everything related is already linked, or your posts need tags and categories for this to work.</p>';
 	} else {
+		$h .= '<p style="margin:0 0 12px"><a class="button" href="' . $opps_csv . '">Download opportunities (CSV)</a></p>';
 		$h .= '<ul class="okfwp-opps">';
 		foreach ( array_slice( $audit['opps'], 0, 50 ) as $o ) {
 			$h .= '<li>' . okfwp_audit_link( $o['a'] ) . ' <span class="okfwp-dim">and</span> ' . okfwp_audit_link( $o['b'] ) . ' <span class="okfwp-dim">both cover</span> ' . esc_html( implode( ', ', $o['shared'] ) ) . '</li>';
@@ -931,6 +937,74 @@ function okfwp_render_audit_page() {
 	echo okfwp_admin_header( OKFWP_VERSION ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- trusted internal markup
 	echo okfwp_audit_body( $audit ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- built with esc_html/esc_url/intval internally
 	echo '</div>';
+}
+
+/** Export an audit list (orphans or opportunities) as a CSV download. */
+add_action( 'admin_post_okfwp_audit_export', 'okfwp_audit_export' );
+function okfwp_audit_export() {
+	if ( ! current_user_can( 'manage_options' ) ) {
+		wp_die( 'Insufficient permissions.' );
+	}
+	check_admin_referer( 'okfwp_audit_export' );
+
+	$report = ( isset( $_GET['report'] ) && 'opportunities' === sanitize_key( wp_unslash( $_GET['report'] ) ) ) ? 'opportunities' : 'orphans';
+
+	$store = get_option( 'okfwp_bundle' );
+	$needs = ! is_array( $store ) || empty( $store['graph']['nodes'] );
+	if ( ! $needs ) {
+		$first = reset( $store['graph']['nodes'] );
+		if ( ! is_array( $first ) || ! isset( $first['post_id'] ) ) {
+			$needs = true;
+		}
+	}
+	if ( $needs ) {
+		$store = okfwp_store_bundle();
+	}
+	$audit = okfwp_link_audit( $store['graph'] );
+
+	$rows = array();
+	if ( 'opportunities' === $report ) {
+		$rows[] = array( 'Page A', 'Page A URL', 'Page B', 'Page B URL', 'Shared tags' );
+		foreach ( $audit['opps'] as $o ) {
+			$rows[] = array(
+				$o['a']['title'],
+				isset( $o['a']['url'] ) ? $o['a']['url'] : '',
+				$o['b']['title'],
+				isset( $o['b']['url'] ) ? $o['b']['url'] : '',
+				implode( ', ', $o['shared'] ),
+			);
+		}
+	} else {
+		$rows[] = array( 'Title', 'URL', 'Type', 'Inbound links', 'Outbound links' );
+		foreach ( $audit['orphans'] as $r ) {
+			$rows[] = array(
+				$r['title'],
+				isset( $r['url'] ) ? $r['url'] : '',
+				$r['type'],
+				$r['inbound'],
+				$r['outbound'],
+			);
+		}
+	}
+
+	$csv = '';
+	foreach ( $rows as $row ) {
+		$cells = array();
+		foreach ( $row as $cell ) {
+			$cell = (string) $cell;
+			if ( '' !== $cell && preg_match( '/^[=+\-@]/', $cell ) ) {
+				$cell = "'" . $cell; // neutralise spreadsheet formula injection
+			}
+			$cells[] = '"' . str_replace( '"', '""', $cell ) . '"';
+		}
+		$csv .= implode( ',', $cells ) . "\r\n";
+	}
+
+	nocache_headers();
+	header( 'Content-Type: text/csv; charset=utf-8' );
+	header( 'Content-Disposition: attachment; filename=okf-' . $report . '-' . gmdate( 'Y-m-d' ) . '.csv' );
+	echo $csv; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- CSV body, quoted per RFC 4180, not HTML
+	exit;
 }
 
 /* -------------------------------------------------------------------------

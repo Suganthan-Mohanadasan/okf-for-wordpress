@@ -74,6 +74,7 @@ No. Everything is generated and served from your own site. There are no external
 
 = 1.1.0 =
 * New Link Audit screen: orphan pages, internal authority (PageRank over your internal links), and link opportunities (related posts that do not link to each other), all derived from the bundle's link graph
+* Export the orphan and opportunity lists as CSV
 
 = 1.0.3 =
 * Filter excluded posts in PHP instead of a post__not_in query, for a cleaner database query on large sites
