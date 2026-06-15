@@ -363,6 +363,8 @@ function okfwp_admin_styles() {
 .okfwp-opps li:last-child{border-bottom:none}
 .okfwp-opps a{text-decoration:none;font-weight:600}
 .okfwp-dim{color:#8c8f94}
+.okfwp-help{display:inline-flex;align-items:center;justify-content:center;width:15px;height:15px;border-radius:50%;border:1px solid #b4b9bf;color:#787c82;font-size:10px;font-weight:700;font-style:italic;line-height:1;cursor:help;vertical-align:middle;margin-left:6px}
+.okfwp-table th[title]{cursor:help;text-decoration:underline dotted #c4c8cc;text-underline-offset:3px}
 </style>
 CSS;
 }
@@ -838,9 +840,14 @@ function okfwp_audit_link( $node ) {
 	return '<a href="' . esc_url( admin_url( 'post.php?post=' . $pid . '&action=edit' ) ) . '">' . $title . '</a>';
 }
 
-/** A small metric table (page, inbound, outbound, PageRank). Returns escaped HTML. */
+/** A small circled-i marker with a hover tooltip. Returns escaped HTML. */
+function okfwp_help( $text ) {
+	return '<span class="okfwp-help" title="' . esc_attr( $text ) . '">i</span>';
+}
+
+/** A small metric table (page, links in, links out, authority). Returns escaped HTML. */
 function okfwp_audit_metric_table( $rows ) {
-	$h = '<table class="okfwp-table"><thead><tr><th>Page</th><th>In</th><th>Out</th><th>Score</th></tr></thead><tbody>';
+	$h = '<table class="okfwp-table"><thead><tr><th>Page</th><th title="How many of your other pages link to this one. More is better.">Links in</th><th title="How many other pages this one links to.">Links out</th><th title="Internal link weight, the same idea as Google PageRank but for your own site. Higher is stronger.">Authority</th></tr></thead><tbody>';
 	foreach ( $rows as $r ) {
 		$h .= '<tr><td>' . okfwp_audit_link( $r ) . '</td><td>' . (int) $r['inbound'] . '</td><td>' . (int) $r['outbound'] . '</td><td class="okfwp-mono">' . esc_html( number_format( (float) $r['rank'], 4 ) ) . '</td></tr>';
 	}
@@ -856,21 +863,21 @@ function okfwp_audit_body( $audit ) {
 	$opps_csv    = esc_url( add_query_arg( array( 'action' => 'okfwp_audit_export', 'report' => 'opportunities', '_wpnonce' => wp_create_nonce( 'okfwp_audit_export' ) ), admin_url( 'admin-post.php' ) ) );
 
 	$h  = '<div class="okfwp-card">';
-	$h .= '<h2>Internal link audit</h2>';
+	$h .= '<h2>Internal link audit' . okfwp_help( 'Internal links are links from one of your pages to another. This screen finds pages that are hard to reach, pages that need more links, and easy links you could add.' ) . '</h2>';
 	$h .= '<p class="okfwp-note">What the link graph behind your OKF bundle reveals. It counts links inside your published content, not menus, widgets, or related-post blocks. ' . (int) $audit['concepts'] . ' concepts, ' . (int) $audit['edges'] . ' internal links.</p>';
 	$h .= '<div class="okfwp-stats">';
-	$h .= '<div class="okfwp-stat"><div class="n okfwp-mono">' . count( $audit['orphans'] ) . '</div><div class="l">Orphans</div></div>';
-	$h .= '<div class="okfwp-stat"><div class="n okfwp-mono">' . esc_html( (string) $avg ) . '</div><div class="l">Avg links per page</div></div>';
-	$h .= '<div class="okfwp-stat"><div class="n okfwp-mono">' . count( $audit['opps'] ) . '</div><div class="l">Opportunities</div></div>';
+	$h .= '<div class="okfwp-stat" title="Pages with no internal link pointing to them"><div class="n okfwp-mono">' . count( $audit['orphans'] ) . '</div><div class="l">Orphans</div></div>';
+	$h .= '<div class="okfwp-stat" title="Average internal links per page across the site"><div class="n okfwp-mono">' . esc_html( (string) $avg ) . '</div><div class="l">Avg links per page</div></div>';
+	$h .= '<div class="okfwp-stat" title="Related pages that do not link to each other yet"><div class="n okfwp-mono">' . count( $audit['opps'] ) . '</div><div class="l">Opportunities</div></div>';
 	$h .= '</div></div>';
 
-	$h .= '<div class="okfwp-card"><h2>Orphan pages</h2>';
+	$h .= '<div class="okfwp-card"><h2>Orphan pages' . okfwp_help( 'A page with no internal links pointing to it. Harder for readers and search engines to reach. Fix it by adding a link from a related post.' ) . '</h2>';
 	$h .= '<p class="okfwp-note">Nothing in your content links to these, so they are the hardest pages for readers and agents to reach. Add a link to each from a related post.</p>';
 	if ( empty( $audit['orphans'] ) ) {
 		$h .= '<p class="okfwp-note">None. Every page has at least one internal link pointing to it.</p>';
 	} else {
 		$h .= '<p style="margin:0 0 12px"><a class="button" href="' . $orphans_csv . '">Download orphans (CSV)</a></p>';
-		$h .= '<table class="okfwp-table"><thead><tr><th>Page</th><th>Type</th><th>Links out</th></tr></thead><tbody>';
+		$h .= '<table class="okfwp-table"><thead><tr><th>Page</th><th>Type</th><th title="How many other pages this one links to.">Links out</th></tr></thead><tbody>';
 		foreach ( $audit['orphans'] as $r ) {
 			$h .= '<tr><td>' . okfwp_audit_link( $r ) . '</td><td>' . esc_html( $r['type'] ) . '</td><td>' . (int) $r['outbound'] . '</td></tr>';
 		}
@@ -888,15 +895,15 @@ function okfwp_audit_body( $audit ) {
 	$weakest = array_slice( $rows, 0, 10 );
 	$hubs    = array_slice( array_reverse( $rows ), 0, 5 );
 
-	$h .= '<div class="okfwp-card"><h2>Internal authority</h2>';
-	$h .= '<p class="okfwp-note">A PageRank over your internal links. Low scores are pages your own site barely points to, the ones that need more inbound links. High scores are your hubs, where link equity pools.</p>';
+	$h .= '<div class="okfwp-card"><h2>Internal authority' . okfwp_help( 'How strongly your own site points to each page, scored with the same method as Google PageRank but using only your internal links. Higher means stronger.' ) . '</h2>';
+	$h .= '<p class="okfwp-note">Low scores are pages your site barely links to, so they need more links pointing in. High scores are your hubs, where most of your internal links lead. The score weighs who links to a page, not just how many.</p>';
 	$h .= '<h3 class="okfwp-h3">Weakest, link to these</h3>';
 	$h .= okfwp_audit_metric_table( $weakest );
 	$h .= '<h3 class="okfwp-h3">Hubs</h3>';
 	$h .= okfwp_audit_metric_table( $hubs );
 	$h .= '</div>';
 
-	$h .= '<div class="okfwp-card"><h2>Link opportunities</h2>';
+	$h .= '<div class="okfwp-card"><h2>Link opportunities' . okfwp_help( 'Two pages that cover the same topic (they share a tag or category) but do not link to each other yet. Adding a link between them helps readers and search engines.' ) . '</h2>';
 	$h .= '<p class="okfwp-note">Pairs of pages that share a tag or category but do not link to each other yet. The quickest internal links to add.</p>';
 	if ( empty( $audit['opps'] ) ) {
 		$h .= '<p class="okfwp-note">None found. Either everything related is already linked, or your posts need tags and categories for this to work.</p>';
