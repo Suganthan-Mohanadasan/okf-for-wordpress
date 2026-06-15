@@ -63,6 +63,12 @@ Yes. Any public post type can be included from the settings page.
 
 No. Everything is generated and served from your own site. There are no external calls.
 
+== Screenshots ==
+
+1. The knowledge graph: every published post and page as a concept, internal links as edges, drawn live in the admin with pan, zoom, and click to open.
+2. The generated bundle, served at /okf/ and previewed in the dashboard.
+3. Settings: choose post types, exclude items, skip noindex content, and set the bundle title and description.
+
 == Changelog ==
 
 = 1.0.1 =
