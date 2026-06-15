@@ -3,7 +3,7 @@
  * Plugin Name:       Open Knowledge Format
  * Plugin URI:        https://suganthan.com/okf-generator/
  * Description:       Generate and auto-serve an Open Knowledge Format (OKF) bundle of your content for AI agents at /okf/.
- * Version:           1.1.0
+ * Version:           1.2.0
  * Requires at least: 6.0
  * Requires PHP:      7.4
  * Author:            Suganthan Mohanadasan
@@ -18,7 +18,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'OKFWP_VERSION', '1.1.0' );
+define( 'OKFWP_VERSION', '1.2.0' );
 
 /* -------------------------------------------------------------------------
  * Admin menu + page
@@ -48,7 +48,8 @@ function okfwp_default_settings() {
 	return array(
 		'post_types'   => array( 'post', 'page' ),
 		'exclude_ids'  => array(),
-		'skip_noindex' => 1,
+		'skip_noindex'   => 1,
+		'serve_llms_txt' => 1,
 		'bundle_title' => '',
 		'bundle_desc'  => '',
 		'graph_cap'    => 150,
@@ -96,7 +97,8 @@ function okfwp_render_settings_page() {
 		$settings = array(
 			'post_types'   => okfwp_valid_post_types( $pt ),
 			'exclude_ids'  => array_values( array_unique( $ids ) ),
-			'skip_noindex' => isset( $_POST['skip_noindex'] ) ? 1 : 0,
+			'skip_noindex'   => isset( $_POST['skip_noindex'] ) ? 1 : 0,
+			'serve_llms_txt' => isset( $_POST['serve_llms_txt'] ) ? 1 : 0,
 			'bundle_title' => sanitize_text_field( wp_unslash( isset( $_POST['bundle_title'] ) ? $_POST['bundle_title'] : '' ) ),
 			'bundle_desc'  => sanitize_text_field( wp_unslash( isset( $_POST['bundle_desc'] ) ? $_POST['bundle_desc'] : '' ) ),
 			'graph_cap'    => max( 10, min( 1000, isset( $_POST['graph_cap'] ) ? absint( wp_unslash( $_POST['graph_cap'] ) ) : 150 ) ),
@@ -137,6 +139,10 @@ function okfwp_render_settings_page() {
 	// Skip noindex.
 	echo '<div class="okfwp-field"><label><input type="checkbox" name="skip_noindex" value="1"' . ( $s['skip_noindex'] ? ' checked' : '' ) . '> Skip content marked noindex</label>';
 	echo '<p class="desc">Leaves out anything set to noindex in Rank Math or Yoast, so AI agents only see what you let search engines see.</p></div>';
+
+	// llms.txt.
+	echo '<div class="okfwp-field"><label><input type="checkbox" name="serve_llms_txt" value="1"' . checked( ! empty( $s['serve_llms_txt'] ), true, false ) . '> Serve an llms.txt file</label>';
+	echo '<p class="desc">Publishes an llms.txt at your site root that points AI agents at your content and the OKF bundle, and adds a discovery hint to your pages. Turn it off if another plugin already provides llms.txt.</p></div>';
 
 	// Bundle title.
 	echo '<div class="okfwp-field"><label class="head" for="okfwp-title">Bundle title</label>';
@@ -1058,6 +1064,8 @@ function okfwp_build_bundle() {
 	$nodes   = array();
 	$edges   = array();
 	$entries = array(); // for index.md + log.md
+	$llms_pages = array();
+	$llms_posts = array();
 
 	foreach ( $concepts as $c ) {
 		$p     = $c['post'];
@@ -1076,6 +1084,12 @@ function okfwp_build_bundle() {
 		$files[] = array( 'path' => $c['id'] . '.md', 'content' => $fm . "\n\n" . $heading . $body . "\n" );
 		$nodes[] = array( 'id' => $c['id'], 'title' => $title, 'type' => $type, 'url' => $c['permalink'], 'post_id' => $p->ID, 'tags' => $tags );
 		$entries[] = array( 'id' => $c['id'], 'title' => $title, 'desc' => $desc, 'date' => substr( (string) $ts, 0, 10 ) );
+		$llms_line = '- [' . $title . '](' . $c['permalink'] . ')' . ( $desc ? ': ' . $desc : '' );
+		if ( 'Page' === $type ) {
+			$llms_pages[] = $llms_line;
+		} else {
+			$llms_posts[] = $llms_line;
+		}
 	}
 
 	$files[] = array( 'path' => 'index.md', 'content' => okfwp_index_md( $entries ) );
@@ -1088,7 +1102,41 @@ function okfwp_build_bundle() {
 		'files' => $files,
 		'graph' => array( 'nodes' => $nodes, 'edges' => $edges ),
 		'stats' => array( 'posts' => count( $posts ), 'concepts' => count( $nodes ), 'edges' => count( $edges ) ),
+		'llms'  => okfwp_llms_txt( $llms_pages, $llms_posts ),
 	);
+}
+
+/** Build the llms.txt content: site name, blurb, bundle pointer, pages, posts. */
+function okfwp_llms_txt( $pages, $posts ) {
+	$name = get_bloginfo( 'name' );
+	$desc = get_bloginfo( 'description' );
+
+	$lines = array( '# ' . $name, '' );
+	if ( $desc ) {
+		$lines[] = '> ' . $desc;
+		$lines[] = '';
+	}
+	$lines[] = 'The full content of this site is also published as an Open Knowledge Format bundle, clean Markdown for AI agents, at ' . home_url( '/okf/index.md' ) . '.';
+	$lines[] = '';
+
+	if ( ! empty( $pages ) ) {
+		$lines[] = '## Pages';
+		$lines   = array_merge( $lines, $pages );
+		$lines[] = '';
+	}
+	if ( ! empty( $posts ) ) {
+		$lines[]  = '## Posts';
+		$capped   = array_slice( $posts, 0, 100 );
+		$lines    = array_merge( $lines, $capped );
+		$leftover = count( $posts ) - count( $capped );
+		if ( $leftover > 0 ) {
+			$lines[] = '';
+			$lines[] = 'Plus ' . $leftover . ' more in the bundle at ' . home_url( '/okf/index.md' ) . '.';
+		}
+		$lines[] = '';
+	}
+
+	return implode( "\n", $lines ) . "\n";
 }
 
 /** A page/post description: Rank Math, then Yoast, then the excerpt. */
@@ -1100,7 +1148,9 @@ function okfwp_description( $p ) {
 	if ( ! $d ) {
 		$d = get_the_excerpt( $p );
 	}
-	return trim( preg_replace( '/\s+/', ' ', wp_strip_all_tags( (string) $d ) ) );
+	$d = wp_strip_all_tags( (string) $d );
+	$d = html_entity_decode( $d, ENT_QUOTES | ENT_HTML5, 'UTF-8' ); // &#8217; -> ', &hellip; -> …
+	return trim( preg_replace( '/\s+/', ' ', $d ) );
 }
 
 /** Tags + categories, deduped, capped at 12. */
@@ -1334,6 +1384,7 @@ function okfwp_store_bundle() {
 		'files'     => $files,
 		'graph'     => $bundle['graph'],
 		'stats'     => $bundle['stats'],
+		'llms'      => isset( $bundle['llms'] ) ? $bundle['llms'] : '',
 		'generated' => gmdate( 'Y-m-d H:i:s' ),
 	);
 	update_option( 'okfwp_bundle', $store, false ); // do not autoload; it can be large
@@ -1344,6 +1395,7 @@ function okfwp_store_bundle() {
 function okfwp_add_rewrite_rules() {
 	add_rewrite_rule( '^okf/?$', 'index.php?okf=index.md', 'top' );
 	add_rewrite_rule( '^okf/([A-Za-z0-9._-]+)/?$', 'index.php?okf=$matches[1]', 'top' );
+	add_rewrite_rule( '^llms\.txt$', 'index.php?okf_llms=1', 'top' );
 }
 add_action( 'init', function () {
 	okfwp_add_rewrite_rules();
@@ -1358,12 +1410,39 @@ add_action( 'init', function () {
 /** Make ?okf= a recognised query variable (works even without pretty permalinks). */
 add_filter( 'query_vars', function ( $vars ) {
 	$vars[] = 'okf';
+	$vars[] = 'okf_llms';
 	return $vars;
+} );
+
+/** Tell agents a Markdown bundle exists, via a discovery hint in the page head. */
+add_action( 'wp_head', function () {
+	$settings = okfwp_get_settings();
+	if ( empty( $settings['serve_llms_txt'] ) ) {
+		return;
+	}
+	echo '<link rel="alternate" type="text/markdown" href="' . esc_url( home_url( '/okf/index.md' ) ) . '" title="Open Knowledge Format bundle">' . "\n";
 } );
 
 /** Serve a bundle file when the okf query var is present. */
 add_action( 'template_redirect', 'okfwp_maybe_serve', 0 ); // before redirect_canonical (10), so .md files do not get slash-redirected
 function okfwp_maybe_serve() {
+	if ( get_query_var( 'okf_llms' ) ) {
+		$settings = okfwp_get_settings();
+		if ( empty( $settings['serve_llms_txt'] ) ) {
+			return; // feature off; let WordPress handle the request normally
+		}
+		$store = get_option( 'okfwp_bundle' );
+		if ( ! is_array( $store ) || ! isset( $store['llms'] ) ) {
+			$store = okfwp_store_bundle();
+		}
+		status_header( 200 );
+		header( 'Content-Type: text/plain; charset=UTF-8' );
+		header( 'X-Robots-Tag: all', true );
+		header( 'Cache-Control: public, max-age=300' );
+		echo $store['llms']; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- plain-text llms.txt response body
+		exit;
+	}
+
 	$file = get_query_var( 'okf' );
 	if ( '' === $file || null === $file ) {
 		return;

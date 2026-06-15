@@ -4,7 +4,7 @@ Tags: ai, llm, seo, answer engine optimization, knowledge graph
 Requires at least: 6.0
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.1.0
+Stable tag: 1.2.0
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -27,6 +27,7 @@ Everything stays in sync on its own. When you publish, edit, trash, or delete a 
 * Regenerates automatically whenever content changes
 * Reads your meta description from Rank Math or Yoast when present, falling back to the excerpt
 * Audits your internal links from the same graph: orphan pages, an internal PageRank, and link opportunities (related posts that do not link to each other yet)
+* Optionally serves an llms.txt at your site root that points AI agents at your content and the bundle, plus a discovery hint in your page head
 
 = Why OKF =
 
@@ -72,6 +73,9 @@ No. Everything is generated and served from your own site. There are no external
 
 == Changelog ==
 
+= 1.2.0 =
+* Optional llms.txt at your site root (site name, content links, and a pointer to the OKF bundle), with a discovery hint in the page head. Toggle in Settings.
+
 = 1.1.0 =
 * New Link Audit screen: orphan pages, internal authority (PageRank over your internal links), and link opportunities (related posts that do not link to each other), all derived from the bundle's link graph
 * Export the orphan and opportunity lists as CSV
@@ -94,6 +98,9 @@ No. Everything is generated and served from your own site. There are no external
 * Settings: post types, exclusions, skip noindex, bundle title and description, graph node limit
 
 == Upgrade Notice ==
+
+= 1.2.0 =
+Adds an optional llms.txt and a bundle discovery hint.
 
 = 1.1.0 =
 Adds a Link Audit screen built from your internal-link graph.
