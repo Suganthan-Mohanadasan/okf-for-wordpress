@@ -1,16 +1,16 @@
 <?php
 /**
- * Plugin Name:       Open Knowledge Format
- * Plugin URI:        https://suganthan.com/okf-generator/
+ * Plugin Name:       BotsBrief
+ * Plugin URI:        https://botsbrief.com/
  * Description:       Generate and auto-serve an Open Knowledge Format (OKF) bundle of your content for AI agents at /okf/.
- * Version:           1.2.0
+ * Version:           1.3.0
  * Requires at least: 6.0
  * Requires PHP:      7.4
  * Author:            Suganthan Mohanadasan
  * Author URI:        https://suganthan.com/
  * License:           GPL-2.0-or-later
  * License URI:       https://www.gnu.org/licenses/gpl-2.0.html
- * Text Domain:       open-knowledge-format
+ * Text Domain:       botsbrief
  */
 
 // Block direct access.
@@ -18,7 +18,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'OKFWP_VERSION', '1.2.0' );
+define( 'OKFWP_VERSION', '1.3.0' );
 
 /* -------------------------------------------------------------------------
  * Admin menu + page
@@ -26,18 +26,58 @@ define( 'OKFWP_VERSION', '1.2.0' );
 
 add_action( 'admin_menu', function () {
 	add_menu_page(
-		'OKF for WordPress',
-		'OKF',
+		'BotsBrief',
+		'BotsBrief',
 		'manage_options',
 		'okf-for-wordpress',
 		'okfwp_render_admin_page',
 		'dashicons-share-alt',
 		80
 	);
-	add_submenu_page( 'okf-for-wordpress', 'OKF for WordPress', 'Dashboard', 'manage_options', 'okf-for-wordpress', 'okfwp_render_admin_page' );
-	add_submenu_page( 'okf-for-wordpress', 'OKF Settings', 'Settings', 'manage_options', 'okf-settings', 'okfwp_render_settings_page' );
-	add_submenu_page( 'okf-for-wordpress', 'OKF Link Audit', 'Link Audit', 'manage_options', 'okf-link-audit', 'okfwp_render_audit_page' );
+	add_submenu_page( 'okf-for-wordpress', 'BotsBrief', 'Dashboard', 'manage_options', 'okf-for-wordpress', 'okfwp_render_admin_page' );
+	add_submenu_page( 'okf-for-wordpress', 'BotsBrief Settings', 'Settings', 'manage_options', 'okf-settings', 'okfwp_render_settings_page' );
+	add_submenu_page( 'okf-for-wordpress', 'BotsBrief Link Audit', 'Link Audit', 'manage_options', 'okf-link-audit', 'okfwp_render_audit_page' );
 } );
+
+add_action( 'admin_enqueue_scripts', 'okfwp_admin_assets' );
+
+/** True only on the three BotsBrief admin screens. */
+function okfwp_is_admin_page( $hook ) {
+	foreach ( array( 'okf-for-wordpress', 'okf-settings', 'okf-link-audit' ) as $slug ) {
+		if ( false !== strpos( (string) $hook, $slug ) ) {
+			return true;
+		}
+	}
+	return false;
+}
+
+/**
+ * Enqueue the admin CSS and (on the dashboard) the graph script + data.
+ * Everything is attached to src-less registered handles via the inline
+ * APIs, so nothing is printed as a raw <script>/<style> tag.
+ */
+function okfwp_admin_assets( $hook ) {
+	if ( ! okfwp_is_admin_page( $hook ) ) {
+		return;
+	}
+
+	wp_register_style( 'okfwp-admin', false, array(), OKFWP_VERSION );
+	wp_enqueue_style( 'okfwp-admin' );
+	wp_add_inline_style( 'okfwp-admin', okfwp_admin_css() );
+
+	// The graph only renders on the dashboard (the top-level page).
+	if ( 'toplevel_page_okf-for-wordpress' === $hook ) {
+		$store = get_option( 'okfwp_bundle' );
+		$graph = ( is_array( $store ) && isset( $store['graph'] ) ) ? $store['graph'] : array( 'nodes' => array(), 'edges' => array() );
+		$built = okfwp_graph_build( $graph );
+		$json  = wp_json_encode( $built['payload'], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT );
+
+		wp_register_script( 'okfwp-graph', false, array(), OKFWP_VERSION, true );
+		wp_enqueue_script( 'okfwp-graph' );
+		wp_add_inline_script( 'okfwp-graph', 'window.OKFWP_GRAPH=' . $json . ';', 'before' );
+		wp_add_inline_script( 'okfwp-graph', okfwp_graph_js() );
+	}
+}
 
 /* -------------------------------------------------------------------------
  * Settings
@@ -112,7 +152,7 @@ function okfwp_render_settings_page() {
 	$site = wp_parse_url( home_url(), PHP_URL_HOST );
 
 	echo '<div class="wrap okfwp">';
-	echo okfwp_admin_styles(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- trusted internal markup
+	// Admin CSS is enqueued via okfwp_admin_assets (admin_enqueue_scripts).
 	echo okfwp_admin_header( OKFWP_VERSION ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- trusted internal markup
 
 	if ( $saved ) {
@@ -183,7 +223,7 @@ function okfwp_render_admin_page() {
 	$fallback  = esc_url( add_query_arg( 'okf', 'index.md', $home ) );
 
 	echo '<div class="wrap okfwp">';
-	echo okfwp_admin_styles(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- trusted internal markup
+	// Admin CSS is enqueued via okfwp_admin_assets (admin_enqueue_scripts).
 	echo okfwp_admin_header( $version ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- trusted internal markup
 
 	// Knowledge graph visualisation (full width).
@@ -278,7 +318,7 @@ function okfwp_render_admin_page() {
 	echo '</div>'; // .okfwp-side
 	echo '</div>'; // .okfwp-cols
 
-	echo '<p class="okfwp-foot okfwp-mono">Open Knowledge Format v' . esc_html( $version ) . ' &middot; Built by Suganthan Mohanadasan &middot; GPL v2 or later</p>';
+	echo '<p class="okfwp-foot okfwp-mono">BotsBrief v' . esc_html( $version ) . ' &middot; Built by Suganthan Mohanadasan &middot; GPL v2 or later</p>';
 
 	echo '</div>'; // .wrap
 }
@@ -296,16 +336,15 @@ function okfwp_admin_header( $version ) {
 		. '</svg>';
 
 	return '<div class="okfwp-header">' . $mark
-		. '<div><p class="okfwp-kicker okfwp-mono">$ okf serve</p>'
-		. '<h1 class="okfwp-title">Open Knowledge Format</h1>'
-		. '<p class="okfwp-tag">Open Knowledge Format bundles for AI agents, generated from your published content and served live at <code>/okf/</code>.</p></div>'
+		. '<div><p class="okfwp-kicker okfwp-mono">$ botsbrief serve</p>'
+		. '<h1 class="okfwp-title">BotsBrief</h1>'
+		. '<p class="okfwp-tag">Agent-ready bundles in the Open Knowledge Format, generated from your published content and served live at <code>/okf/</code>.</p></div>'
 		. '<span class="okfwp-ver okfwp-mono">v' . esc_html( $version ) . '</span></div>';
 }
 
-/** Scoped admin styling, in the site accent. */
-function okfwp_admin_styles() {
+/** Scoped admin styling, in the site accent. Enqueued via wp_add_inline_style. */
+function okfwp_admin_css() {
 	return <<<'CSS'
-<style>
 .okfwp{max-width:1140px}
 .okfwp *{box-sizing:border-box}
 .okfwp-mono{font-family:ui-monospace,"JetBrains Mono","SF Mono",Menlo,Consolas,monospace}
@@ -371,12 +410,12 @@ function okfwp_admin_styles() {
 .okfwp-dim{color:#8c8f94}
 .okfwp-help{display:inline-flex;align-items:center;justify-content:center;width:15px;height:15px;border-radius:50%;border:1px solid #b4b9bf;color:#787c82;font-size:10px;font-weight:700;font-style:italic;line-height:1;cursor:help;vertical-align:middle;margin-left:6px}
 .okfwp-table th[title]{cursor:help;text-decoration:underline dotted #c4c8cc;text-underline-offset:3px}
-</style>
 CSS;
 }
 
-/** The knowledge graph card: SVG canvas, data payload, and the viz script. */
-function okfwp_admin_graph( $graph ) {
+/** Compute the capped graph payload + the human note. Shared by the data
+ * script (enqueued) and the card markup, so the two always agree. */
+function okfwp_graph_build( $graph ) {
 	$settings = okfwp_get_settings();
 	$cap      = max( 10, (int) $settings['graph_cap'] ); // most a browser should draw at once; the full set stays in the bundle
 	$nodes = isset( $graph['nodes'] ) && is_array( $graph['nodes'] ) ? $graph['nodes'] : array();
@@ -419,10 +458,8 @@ function okfwp_admin_graph( $graph ) {
 		}
 	}
 
-	$json  = wp_json_encode( $payload, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT );
 	$shown = count( $payload['nodes'] );
 	$links = count( $payload['edges'] );
-
 	if ( $truncated ) {
 		$note = 'Showing the ' . (int) $shown . ' most connected of ' . (int) $total . ' concepts. The full set is always in your bundle.';
 	} else {
@@ -430,6 +467,15 @@ function okfwp_admin_graph( $graph ) {
 		$note     = (int) $shown . ' concepts and ' . $linktext . '.';
 	}
 	$note .= ' Drag a node, scroll to zoom, drag the background to pan, click a node to open the page.';
+
+	return array( 'payload' => $payload, 'note' => $note );
+}
+
+/** The knowledge graph card markup. The data payload and viz script are
+ * enqueued in okfwp_admin_assets, so this function prints no inline scripts. */
+function okfwp_admin_graph( $graph ) {
+	$built = okfwp_graph_build( $graph );
+	$note  = $built['note'];
 
 	$html  = '<div class="okfwp-card okfwp-graph-card">';
 	$html .= '<div class="okfwp-graph-head"><h2>Your knowledge graph</h2><div class="okfwp-graph-actions">';
@@ -448,8 +494,6 @@ function okfwp_admin_graph( $graph ) {
 	$html .= '<span><i class="okfwp-dot" style="background:#8ab4e8"></i> Page</span>';
 	$html .= '<span><i class="okfwp-dot" style="background:#3f5b86"></i> Internal link</span>';
 	$html .= '</div></div>';
-	$html .= '<script>window.OKFWP_GRAPH=' . $json . ';</script>';
-	$html .= '<script>' . okfwp_graph_js() . '</script>';
 	return $html;
 }
 
@@ -946,7 +990,7 @@ function okfwp_render_audit_page() {
 	$audit = okfwp_link_audit( $store['graph'] );
 
 	echo '<div class="wrap okfwp">';
-	echo okfwp_admin_styles(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- trusted internal markup
+	// Admin CSS is enqueued via okfwp_admin_assets (admin_enqueue_scripts).
 	echo okfwp_admin_header( OKFWP_VERSION ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- trusted internal markup
 	echo okfwp_audit_body( $audit ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- built with esc_html/esc_url/intval internally
 	echo '</div>';

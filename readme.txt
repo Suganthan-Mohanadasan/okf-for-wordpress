@@ -1,18 +1,18 @@
-=== Open Knowledge Format ===
-Contributors: suganthanmohanadasan
+=== BotsBrief ===
+Contributors: airsoft99
 Tags: ai, llm, seo, answer engine optimization, knowledge graph
 Requires at least: 6.0
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.2.0
+Stable tag: 1.3.0
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Turn your published content into an Open Knowledge Format bundle for AI agents, served automatically at /okf/ and kept in sync as you publish.
+BotsBrief turns your content into an Open Knowledge Format (OKF) bundle for AI agents, served at /okf/ and kept in sync as you publish.
 
 == Description ==
 
-OKF for WordPress reads your published posts and pages and builds an Open Knowledge Format (OKF) bundle: a small set of clean Markdown files that AI agents and answer engines can read without wading through your theme, scripts, and navigation.
+BotsBrief reads your published posts and pages and builds an Open Knowledge Format (OKF) bundle, a small set of clean Markdown files that AI agents and answer engines can read without wading through your theme, scripts, and navigation.
 
 The bundle is served live at `/okf/`. Each concept becomes its own Markdown file with a short YAML header (title, description, canonical URL, tags, timestamp), internal links are rewritten so the bundle is self contained, and a concept graph captures how your content links together. An `index.md` lists every concept and a `log.md` tracks recent updates.
 
@@ -37,7 +37,7 @@ Learn more about the format at https://suganthan.com/blog/open-knowledge-format/
 
 == Installation ==
 
-1. Upload the `okf-for-wordpress` folder to `/wp-content/plugins/`, or install the zip through Plugins, Add New, Upload Plugin.
+1. Upload the `botsbrief` folder to `/wp-content/plugins/`, or install the zip through Plugins, Add New, Upload Plugin.
 2. Activate the plugin through the Plugins menu.
 3. Visit OKF in the admin to see your bundle and knowledge graph.
 4. Open `OKF, Settings` to choose post types, exclude items, and set the bundle title and description.
@@ -73,6 +73,10 @@ No. Everything is generated and served from your own site. There are no external
 
 == Changelog ==
 
+= 1.3.0 =
+* Now called BotsBrief.
+* Admin CSS and the knowledge-graph script are enqueued through the WordPress asset APIs instead of printed as inline tags.
+
 = 1.2.0 =
 * Optional llms.txt at your site root (site name, content links, and a pointer to the OKF bundle), with a discovery hint in the page head. Toggle in Settings.
 
@@ -98,6 +102,9 @@ No. Everything is generated and served from your own site. There are no external
 * Settings: post types, exclusions, skip noindex, bundle title and description, graph node limit
 
 == Upgrade Notice ==
+
+= 1.3.0 =
+New name (BotsBrief) and cleaner admin asset loading. No change to your bundle.
 
 = 1.2.0 =
 Adds an optional llms.txt and a bundle discovery hint.
