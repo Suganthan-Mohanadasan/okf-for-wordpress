@@ -3,7 +3,7 @@
  * Plugin Name:       Open Knowledge Format
  * Plugin URI:        https://suganthan.com/okf-generator/
  * Description:       Generate and auto-serve an Open Knowledge Format (OKF) bundle of your content for AI agents at /okf/.
- * Version:           1.0.2
+ * Version:           1.0.3
  * Requires at least: 6.0
  * Requires PHP:      7.4
  * Author:            Suganthan Mohanadasan
@@ -18,7 +18,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'OKFWP_VERSION', '1.0.2' );
+define( 'OKFWP_VERSION', '1.0.3' );
 
 /* -------------------------------------------------------------------------
  * Admin menu + page
@@ -694,14 +694,16 @@ function okfwp_build_bundle() {
 		'orderby'        => 'date',
 		'order'          => 'DESC',
 		'no_found_rows'  => true,
-		'post__not_in'   => $settings['exclude_ids'],
 	) );
-	$posts = $query->posts;
-	if ( ! empty( $settings['skip_noindex'] ) ) {
-		$posts = array_values( array_filter( $posts, function ( $p ) {
-			return ! okfwp_is_noindex( $p );
-		} ) );
-	}
+	// Exclusions and noindex are filtered in PHP (we already fetch every
+	// published item), which avoids a post__not_in NOT IN subquery.
+	$exclude = array_map( 'intval', (array) $settings['exclude_ids'] );
+	$posts   = array_values( array_filter( $query->posts, function ( $p ) use ( $exclude, $settings ) {
+		if ( in_array( (int) $p->ID, $exclude, true ) ) {
+			return false;
+		}
+		return empty( $settings['skip_noindex'] ) || ! okfwp_is_noindex( $p );
+	} ) );
 
 	// First pass: assign a stable concept id (filename) per post and map post ID -> id.
 	$used          = array( 'index' => true, 'log' => true ); // reserve OKF root filenames

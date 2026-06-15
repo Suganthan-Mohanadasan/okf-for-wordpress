@@ -4,7 +4,7 @@ Tags: ai, llm, seo, answer engine optimization, knowledge graph
 Requires at least: 6.0
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.0.2
+Stable tag: 1.0.3
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -71,6 +71,9 @@ No. Everything is generated and served from your own site. There are no external
 
 == Changelog ==
 
+= 1.0.3 =
+* Filter excluded posts in PHP instead of a post__not_in query, for a cleaner database query on large sites
+
 = 1.0.2 =
 * Code quality pass for the plugin directory: escape all admin output at the point of output, sanitise settings input, and resolve Plugin Check findings
 
@@ -86,6 +89,9 @@ No. Everything is generated and served from your own site. There are no external
 * Settings: post types, exclusions, skip noindex, bundle title and description, graph node limit
 
 == Upgrade Notice ==
+
+= 1.0.3 =
+Cleaner post exclusion query. No functional changes.
 
 = 1.0.2 =
 Code quality pass for the WordPress.org directory. No functional changes.
