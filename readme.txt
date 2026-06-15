@@ -39,8 +39,8 @@ Learn more about the format at https://suganthan.com/blog/open-knowledge-format/
 
 1. Upload the `botsbrief` folder to `/wp-content/plugins/`, or install the zip through Plugins, Add New, Upload Plugin.
 2. Activate the plugin through the Plugins menu.
-3. Visit OKF in the admin to see your bundle and knowledge graph.
-4. Open `OKF, Settings` to choose post types, exclude items, and set the bundle title and description.
+3. Visit BotsBrief in the admin to see your bundle and knowledge graph.
+4. Open `BotsBrief, Settings` to choose post types, exclude items, and set the bundle title and description.
 5. For the clean `/okf/` address, make sure pretty permalinks are enabled under Settings, Permalinks. Sites on plain permalinks can use the `?okf=index.md` address shown on the OKF screen.
 
 == Frequently Asked Questions ==
