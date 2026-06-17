@@ -1,13 +1,20 @@
 import { StrictMode } from "react"
 import { createRoot } from "react-dom/client"
-import sheet from "./index.css?inline"
-import App from "./App.tsx"
+import { MantineProvider } from "@mantine/core"
+import mantineStyles from "@mantine/core/styles.css?inline"
+import brandStyles from "./brand.css?inline"
+import "@fontsource-variable/inter"
+import "@fontsource-variable/jetbrains-mono"
+import { theme } from "./theme"
+import App from "./App"
 
-// Mount inside a Shadow DOM so the plugin's Tailwind (including its preflight
-// reset) is fully isolated from wp-admin, and wp-admin's styles cannot reach
-// in. CSS variables are defined on :root; remap to :host so they resolve
-// inside the shadow tree. None of the components used here portal to body, so
-// shadow isolation is complete.
+// Mantine renders inside a Shadow DOM so wp-admin's global styles cannot reach
+// the app and the app's styles cannot leak into wp-admin. Mantine's CSS uses
+// :root for its variable blocks and a [data-mantine-color-scheme] ancestor for
+// component styles, so: (1) remap :root → :host when injecting, and (2) put the
+// colour-scheme attribute on a node *inside* the shadow tree. The brand pins in
+// brand.css guarantee the theme even though the provider injects its own
+// variables outside the shadow.
 const host =
   document.getElementById("botsbrief-admin-root") ||
   document.getElementById("root")
@@ -15,13 +22,23 @@ const host =
 if (host) {
   const shadow = host.shadowRoot ?? host.attachShadow({ mode: "open" })
   const style = document.createElement("style")
-  style.textContent = (sheet as string).replace(/:root/g, ":host")
+  style.textContent = (mantineStyles + "\n" + brandStyles).replace(/:root/g, ":host")
   shadow.appendChild(style)
+
   const mount = document.createElement("div")
+  mount.setAttribute("data-mantine-color-scheme", "light")
   shadow.appendChild(mount)
+
   createRoot(mount).render(
     <StrictMode>
-      <App />
+      <MantineProvider
+        theme={theme}
+        forceColorScheme="light"
+        cssVariablesSelector=":host"
+        getRootElement={() => mount}
+      >
+        <App />
+      </MantineProvider>
     </StrictMode>
   )
 }

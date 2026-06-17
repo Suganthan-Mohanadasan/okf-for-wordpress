@@ -1,0 +1,79 @@
+/* BotsBrief brand tokens + Mantine variable pins.
+
+   Injected into the Shadow DOM (with :root remapped to :host). The Mantine
+   variable overrides here are pinned on :host so the brand applies even when
+   the provider injects its variables outside the shadow tree. The --bb-* set
+   is everything Mantine does not model: the terminal palette, traffic-light
+   status, the hero wash. Tokens are lifted verbatim from the design spec. */
+
+:host {
+  /* --- pin the brand onto Mantine's variables --- */
+  --mantine-font-family: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  --mantine-font-family-monospace: 'JetBrains Mono Variable', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --mantine-font-family-headings: var(--mantine-font-family);
+  --mantine-heading-font-weight: 800;
+
+  --mantine-color-text: #0f1115;       /* ink */
+  --mantine-color-body: #ffffff;
+  --mantine-color-dimmed: #5b6573;     /* muted */
+  --mantine-color-default-border: #e2e8f1;
+  --mantine-color-bright: #0f1115;
+
+  /* brand scale */
+  --mantine-color-brand-0: #eef3fa;
+  --mantine-color-brand-1: #dbe6f4;
+  --mantine-color-brand-2: #b8cce8;
+  --mantine-color-brand-3: #8ab4e8;
+  --mantine-color-brand-4: #5291d7;
+  --mantine-color-brand-5: #3a76bd;
+  --mantine-color-brand-6: #2c5e9c;
+  --mantine-color-brand-7: #244e84;
+  --mantine-color-brand-8: #1e406d;
+  --mantine-color-brand-9: #163357;
+  --mantine-primary-color-filled: #2c5e9c;
+  --mantine-primary-color-filled-hover: #244e84;
+  --mantine-primary-color-light: #eef3fa;
+  --mantine-primary-color-light-hover: #dbe6f4;
+  --mantine-primary-color-light-color: #244e84;
+
+  /* --- BotsBrief extras Mantine does not model --- */
+  --bb-ink: #0f1115;
+  --bb-ink-soft: #1b2230;
+  --bb-muted: #5b6573;
+  --bb-accent: #2c5e9c;
+  --bb-accent-2: #5291d7;
+  --bb-accent-3: #8ab4e8;
+  --bb-accent-strong: #244e84;
+  --bb-soft: #f5f8fc;
+  --bb-soft-2: #eef3fa;
+  --bb-border: #e2e8f1;
+  --bb-border-strong: #d4dceb;
+
+  --bb-pass-fg: #16a34a; --bb-pass-bg: #dcfce7;
+  --bb-warn-fg: #b45309; --bb-warn-bg: #fef3c7;
+  --bb-fail-fg: #dc2626; --bb-fail-bg: #fee2e2;
+  --bb-na-fg: #5b6573;   --bb-na-bg: #f1f5f9;
+  --bb-orange: #ea580c;
+  --bb-track: #e8ebee;
+
+  --bb-term-bg: #0f1115;
+  --bb-term-bar: #161b24;
+  --bb-term-line: #232a36;
+  --bb-term-text: #cfd6e4;
+  --bb-term-dim: #7a8597;
+  --bb-term-cmd: #e6ebf4;
+  --bb-term-heading: #8ab4e8;
+  --bb-term-key: #7ee0b8;
+  --bb-term-link: #9db8e6;
+  --bb-traffic-red: #ff5f57;
+  --bb-traffic-yellow: #febc2e;
+  --bb-traffic-green: #28c840;
+
+  --bb-hero-wash: radial-gradient(1100px 360px at 78% -12%, #eef3fa, transparent);
+  --bb-band: linear-gradient(135deg, #2c5e9c, #244e84);
+}
+
+/* Display headings: tight tracking per the spec. */
+:host .mantine-Title-root {
+  letter-spacing: -0.02em;
+}
