@@ -35,3 +35,10 @@ require_once OKFWP_DIR . 'includes/legacy/okf-audit.php';
 require_once OKFWP_DIR . 'includes/legacy/okf-bundle.php';
 require_once OKFWP_DIR . 'includes/legacy/okf-serve.php';
 
+// v2 Layer 1: the readiness grade (engine).
+require_once OKFWP_DIR . 'includes/data/ai-bots.php';
+require_once OKFWP_DIR . 'includes/class-bb-fetcher.php';
+require_once OKFWP_DIR . 'includes/class-bb-checks.php';
+require_once OKFWP_DIR . 'includes/class-bb-suggestions.php';
+require_once OKFWP_DIR . 'includes/class-bb-grader.php';
+
