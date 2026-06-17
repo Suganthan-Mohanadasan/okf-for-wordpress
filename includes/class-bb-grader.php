@@ -47,16 +47,25 @@ class BB_Grader {
 				),
 			),
 			'answer_readiness' => array(
-				'label'   => 'Answer Readiness',
-				'weight'  => 20,
-				'pending' => true,
-				'checks'  => array(),
+				'label'  => 'Answer Readiness',
+				'weight' => 20,
+				'checks' => array(
+					'answer_first'         => 5,
+					'qa_structure'         => 5,
+					'scannable'            => 4,
+					'descriptive_headings' => 3,
+					'lang_clear'           => 3,
+				),
 			),
 			'identity' => array(
-				'label'   => 'Identity and Freshness',
-				'weight'  => 15,
-				'pending' => true,
-				'checks'  => array(),
+				'label'  => 'Identity and Freshness',
+				'weight' => 15,
+				'checks' => array(
+					'title_meta'     => 4,
+					'author_visible' => 4,
+					'dates_visible'  => 4,
+					'html_lang'      => 3,
+				),
 			),
 		);
 	}
@@ -74,6 +83,15 @@ class BB_Grader {
 			'not_noindex'            => 'Page is indexable (not noindex)',
 			'content_reachable_anon' => 'Content is visible without login or cookie wall',
 			'http_ok'                => 'Returns a clean 200 OK',
+			'answer_first'           => 'Opens with a direct answer',
+			'qa_structure'           => 'Uses question or FAQ structure',
+			'scannable'              => 'Scannable with lists, tables, or short paragraphs',
+			'descriptive_headings'   => 'Headings describe their sections',
+			'lang_clear'             => 'Plain, parseable prose',
+			'title_meta'             => 'Has a title and meta description',
+			'author_visible'         => 'Author is visible',
+			'dates_visible'          => 'Published or updated date is visible',
+			'html_lang'              => 'Declares the page language',
 		);
 	}
 
@@ -205,7 +223,7 @@ class BB_Grader {
 			'fetched'    => array( 'code' => (int) $ctx['code'] ),
 			'score'      => $overall,
 			'letter'     => null === $overall ? null : self::letter( $overall ),
-			'partial'    => true, // remove when all four categories are implemented
+			'partial'    => false,
 			'categories' => $categories,
 		);
 	}

@@ -41,4 +41,5 @@ require_once OKFWP_DIR . 'includes/class-bb-fetcher.php';
 require_once OKFWP_DIR . 'includes/class-bb-checks.php';
 require_once OKFWP_DIR . 'includes/class-bb-suggestions.php';
 require_once OKFWP_DIR . 'includes/class-bb-grader.php';
+require_once OKFWP_DIR . 'includes/class-bb-rest.php';
 

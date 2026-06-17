@@ -82,6 +82,51 @@ class BB_Suggestions {
 				'why'  => 'Redirect hops and error codes mean a crawler may never reach the real content.',
 				'how'  => 'Link to and publish the final URL directly, and fix any redirect chains or error responses. Your SEO plugin or developer can help trace these.',
 			),
+			'answer_first' => array(
+				'what' => 'This page does not open with a short, direct answer.',
+				'why'  => 'AI systems lift concise opening statements as direct answers. A buried or missing lead gives them nothing clean to quote.',
+				'how'  => 'Start the page with a one or two sentence answer to the main question, then expand on it below.',
+			),
+			'qa_structure' => array(
+				'what' => 'The page has no question-style headings or FAQ section.',
+				'why'  => 'People ask AI systems in questions, so content phrased as those questions maps directly onto what they are answering.',
+				'how'  => 'Turn key sections into the questions your readers actually ask, or add a short FAQ block near the end.',
+			),
+			'scannable' => array(
+				'what' => 'The content is hard to scan, with long paragraphs and no lists or tables.',
+				'why'  => 'Lists and tables break facts into clean chunks that AI systems extract more reliably than dense prose.',
+				'how'  => 'Break long passages into shorter paragraphs, and use a bullet list or table where you present steps, options, or comparisons.',
+			),
+			'descriptive_headings' => array(
+				'what' => 'Some headings are generic, like "Introduction" or "Section 1".',
+				'why'  => 'AI systems use headings to understand the page outline, and generic labels tell them nothing about the section.',
+				'how'  => 'Rewrite generic headings to describe what the section actually covers.',
+			),
+			'lang_clear' => array(
+				'what' => 'Paragraphs run very long.',
+				'why'  => 'Very long paragraphs are harder for an AI system to parse into clean, quotable statements.',
+				'how'  => 'Split long paragraphs so each one makes a single clear point.',
+			),
+			'title_meta' => array(
+				'what' => 'The page is missing a clear title or meta description.',
+				'why'  => 'These are the lines AI systems and search use to summarise and attribute your page.',
+				'how'  => 'Set a descriptive title and a meta description for this page in your SEO plugin (Rank Math or Yoast).',
+			),
+			'author_visible' => array(
+				'what' => 'There is no visible author on the page.',
+				'why'  => 'A clear author is a trust and attribution signal that AI systems weigh.',
+				'how'  => 'Show a byline on your posts. Most themes have an author setting, or your developer can add one.',
+			),
+			'dates_visible' => array(
+				'what' => 'There is no visible published or updated date.',
+				'why'  => 'AI systems use dates to judge how current and reliable a page is.',
+				'how'  => 'Show the published or last updated date on your content. Most themes and SEO plugins can enable this.',
+			),
+			'html_lang' => array(
+				'what' => 'The page does not declare its language.',
+				'why'  => 'The lang attribute tells machines which language the page is in, so they handle and match it correctly.',
+				'how'  => 'This comes from Settings, General, Site Language and is output by your theme. If it is missing, raise it with your theme author.',
+			),
 		);
 	}
 }

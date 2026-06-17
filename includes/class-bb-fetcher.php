@@ -52,10 +52,10 @@ class BB_Fetcher {
 	}
 
 	/**
-	 * Parse HTML once and pull every structural signal the checks need.
-	 * Reads happen before destructive removals, so a single pass is safe.
+	 * Parse HTML once and pull every structural signal the checks need. Reads
+	 * that depend on the full document happen before the destructive removals.
 	 *
-	 * @return array{main_text:string,full_text:string,h1_count:int,heading_levels:int[],has_main:bool,anchor_chars:int,main_chars:int,meta_robots:string}
+	 * @return array
 	 */
 	public static function analyse( $html ) {
 		$empty = array(
@@ -63,10 +63,22 @@ class BB_Fetcher {
 			'full_text'      => '',
 			'h1_count'       => 0,
 			'heading_levels' => array(),
+			'heading_texts'  => array(),
 			'has_main'       => false,
 			'anchor_chars'   => 0,
 			'main_chars'     => 0,
 			'meta_robots'    => '',
+			'title'          => '',
+			'meta_desc'      => '',
+			'has_canonical'  => false,
+			'html_lang'      => '',
+			'has_author'     => false,
+			'has_dates'      => false,
+			'lists'          => 0,
+			'tables'         => 0,
+			'first_para'     => '',
+			'paras'          => array(),
+			'has_faq'        => false,
 		);
 		if ( '' === trim( (string) $html ) ) {
 			return $empty;
@@ -80,21 +92,33 @@ class BB_Fetcher {
 
 		$xpath = new DOMXPath( $dom );
 
-		// --- reads (before any removal) ---
-		$h1_count = (int) $xpath->query( '//h1' )->length;
+		// --- head / document reads (before any removal) ---
+		$title    = self::first_value( $xpath, '//title' );
+		$metadesc = self::first_attr( $xpath, '//meta[translate(@name,"DESCRIPTION","description")="description"]/@content' );
+		$canon    = (bool) $xpath->query( '//link[translate(@rel,"CANONICAL","canonical")="canonical"]' )->length;
+		$lang     = self::first_attr( $xpath, '//html/@lang' );
+		$robots   = strtolower( self::first_attr( $xpath, '//meta[translate(@name,"ROBOTS","robots")="robots"]/@content' ) );
 
+		$h1_count       = (int) $xpath->query( '//h1' )->length;
 		$heading_levels = array();
+		$heading_texts  = array();
 		foreach ( $xpath->query( '//*[self::h1 or self::h2 or self::h3 or self::h4 or self::h5 or self::h6]' ) as $h ) {
 			$heading_levels[] = (int) substr( $h->nodeName, 1 );
+			$heading_texts[]  = self::normalise( $h->textContent );
 		}
 
 		$has_main = (bool) $xpath->query( '//main | //article' )->length;
 
-		$meta_robots = '';
-		$mr = $xpath->query( '//meta[translate(@name,"ROBOTS","robots")="robots"]/@content' );
-		if ( $mr->length ) {
-			$meta_robots = strtolower( trim( $mr->item( 0 )->nodeValue ) );
-		}
+		$has_author = (bool) $xpath->query(
+			'//meta[translate(@name,"AUTHOR","author")="author"] | //*[@rel="author"] | //*[@itemprop="author"]'
+			. ' | //*[contains(concat(" ",normalize-space(@class)," ")," author ") or contains(@class,"byline")]'
+		)->length;
+
+		$has_dates = (bool) $xpath->query(
+			'//time[@datetime] | //meta[@property="article:published_time"] | //*[@itemprop="datePublished"]'
+		)->length;
+
+		$has_faq_schema = ( false !== stripos( $html, 'FAQPage' ) );
 
 		// --- remove non-content, then measure full text ---
 		foreach ( $xpath->query( '//script | //style | //noscript | //template | //svg' ) as $n ) {
@@ -118,28 +142,60 @@ class BB_Fetcher {
 		$main_text = self::normalise( $root ? $root->textContent : '' );
 
 		$anchor_chars = 0;
+		$lists        = 0;
+		$tables       = 0;
+		$first_para   = '';
+		$paras        = array();
 		if ( $root ) {
 			foreach ( $xpath->query( './/a', $root ) as $a ) {
 				$anchor_chars += self::len( self::normalise( $a->textContent ) );
 			}
+			$lists  = (int) $xpath->query( './/ul | .//ol', $root )->length;
+			$tables = (int) $xpath->query( './/table', $root )->length;
+			foreach ( $xpath->query( './/p', $root ) as $p ) {
+				$t = self::normalise( $p->textContent );
+				if ( '' === $t ) {
+					continue;
+				}
+				if ( '' === $first_para ) {
+					$first_para = $t;
+				}
+				$paras[] = self::word_count( $t );
+			}
 		}
+
+		$has_faq = $has_faq_schema
+			|| ( $root && $xpath->query( './/dl | .//details', $root )->length )
+			|| self::any_question( $heading_texts );
 
 		return array(
 			'main_text'      => $main_text,
 			'full_text'      => $full_text,
 			'h1_count'       => $h1_count,
 			'heading_levels' => $heading_levels,
+			'heading_texts'  => $heading_texts,
 			'has_main'       => $has_main,
 			'anchor_chars'   => $anchor_chars,
 			'main_chars'     => self::len( $main_text ),
-			'meta_robots'    => $meta_robots,
+			'meta_robots'    => $robots,
+			'title'          => $title,
+			'meta_desc'      => $metadesc,
+			'has_canonical'  => $canon,
+			'html_lang'      => trim( $lang ),
+			'has_author'     => $has_author,
+			'has_dates'      => $has_dates,
+			'lists'          => $lists,
+			'tables'         => $tables,
+			'first_para'     => $first_para,
+			'paras'          => $paras,
+			'has_faq'        => (bool) $has_faq,
 		);
 	}
 
 	/**
 	 * Coverage: fraction of the expected text's 8-word shingles present in the
-	 * haystack. Used to detect JS-injected content (low coverage = the words a
-	 * crawler needs are not in the server HTML).
+	 * haystack. Detects JS-injected content (low coverage = the words a crawler
+	 * needs are not in the server HTML).
 	 *
 	 * @return float 0..1
 	 */
@@ -181,9 +237,9 @@ class BB_Fetcher {
 		if ( is_wp_error( $res ) || 200 !== $res['code'] ) {
 			return array( 'ok' => false, 'groups' => array() );
 		}
-		$groups   = array();
-		$current  = null;
-		$started  = false; // have we seen a directive since the last UA line?
+		$groups  = array();
+		$current = null;
+		$started = false;
 		foreach ( preg_split( '/\r\n|\r|\n/', $res['body'] ) as $line ) {
 			$line = trim( preg_replace( '/#.*$/', '', $line ) );
 			if ( '' === $line || false === strpos( $line, ':' ) ) {
@@ -205,7 +261,6 @@ class BB_Fetcher {
 				$current['allows'][] = $value;
 				$started             = true;
 			}
-			unset( $line );
 		}
 		unset( $current );
 		return array( 'ok' => true, 'groups' => $groups );
@@ -232,9 +287,33 @@ class BB_Fetcher {
 		if ( ! $group ) {
 			return false;
 		}
-		$blocked = in_array( '/', $group['disallows'], true );
-		$freed   = in_array( '/', $group['allows'], true );
-		return $blocked && ! $freed;
+		return in_array( '/', $group['disallows'], true ) && ! in_array( '/', $group['allows'], true );
+	}
+
+	/* ---------------- helpers ---------------- */
+
+	private static function first_value( $xpath, $expr ) {
+		$q = $xpath->query( $expr );
+		return $q->length ? self::normalise( $q->item( 0 )->textContent ) : '';
+	}
+
+	private static function first_attr( $xpath, $expr ) {
+		$q = $xpath->query( $expr );
+		return $q->length ? trim( (string) $q->item( 0 )->nodeValue ) : '';
+	}
+
+	private static function any_question( $texts ) {
+		foreach ( $texts as $t ) {
+			if ( '' !== $t && '?' === substr( $t, -1 ) ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	public static function word_count( $text ) {
+		$text = trim( (string) $text );
+		return '' === $text ? 0 : count( preg_split( '/\s+/', $text ) );
 	}
 
 	private static function normalise( $text ) {
@@ -243,10 +322,7 @@ class BB_Fetcher {
 
 	private static function words( $text ) {
 		$text = strtolower( self::normalise( $text ) );
-		if ( '' === $text ) {
-			return array();
-		}
-		return preg_split( '/[^a-z0-9]+/', $text, -1, PREG_SPLIT_NO_EMPTY );
+		return '' === $text ? array() : preg_split( '/[^a-z0-9]+/', $text, -1, PREG_SPLIT_NO_EMPTY );
 	}
 
 	private static function len( $text ) {

@@ -1,0 +1,94 @@
+<?php
+/**
+ * Internal REST API for the readiness grade, namespace botsbrief/v1. Cookie
+ * authenticated and capability gated (the WordPress REST nonce handles CSRF).
+ * Separate from the public OKF endpoints and the future MCP server.
+ *
+ * @package BotsBrief
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+class BB_REST {
+
+	const NS = 'botsbrief/v1';
+
+	public static function register() {
+		add_action( 'rest_api_init', array( __CLASS__, 'routes' ) );
+	}
+
+	public static function routes() {
+		// Grade any URL or post (admin / site scan).
+		register_rest_route(
+			self::NS,
+			'/grade',
+			array(
+				'methods'             => array( 'GET', 'POST' ),
+				'permission_callback' => function () {
+					return current_user_can( 'manage_options' );
+				},
+				'args'                => array(
+					'url'     => array( 'type' => 'string' ),
+					'post_id' => array( 'type' => 'integer' ),
+				),
+				'callback'            => array( __CLASS__, 'grade' ),
+			)
+		);
+
+		// Grade a single post (the block editor sidebar).
+		register_rest_route(
+			self::NS,
+			'/grade-post',
+			array(
+				'methods'             => 'POST',
+				'permission_callback' => function ( $req ) {
+					$pid = absint( $req->get_param( 'post_id' ) );
+					return $pid && current_user_can( 'edit_post', $pid );
+				},
+				'args'                => array(
+					'post_id' => array(
+						'type'     => 'integer',
+						'required' => true,
+					),
+				),
+				'callback'            => array( __CLASS__, 'grade_post' ),
+			)
+		);
+	}
+
+	public static function grade( $req ) {
+		$grader = new BB_Grader();
+		$pid    = absint( $req->get_param( 'post_id' ) );
+		if ( $pid ) {
+			return self::for_post( $grader, $pid );
+		}
+		$url = $req->get_param( 'url' );
+		$url = $url ? esc_url_raw( $url ) : home_url( '/' );
+		return array_merge( array( 'mode' => 'url' ), $grader->grade_url( $url ) );
+	}
+
+	public static function grade_post( $req ) {
+		return self::for_post( new BB_Grader(), absint( $req->get_param( 'post_id' ) ) );
+	}
+
+	private static function for_post( $grader, $pid ) {
+		$post = get_post( $pid );
+		if ( ! $post ) {
+			return new WP_Error( 'bb_no_post', 'Post not found.', array( 'status' => 404 ) );
+		}
+		if ( 'publish' === $post->post_status && '' !== get_permalink( $post ) ) {
+			return array_merge( array( 'mode' => 'url' ), $grader->grade_url( get_permalink( $post ) ) );
+		}
+		// Draft or non-public: grade the rendered content only. Page-level checks
+		// (title, language, access) are reported once the post is published.
+		$html     = apply_filters( 'the_content', $post->post_content );
+		$expected = wp_strip_all_tags( $html );
+		$res      = $grader->grade_html( $html, $expected );
+		$res['mode'] = 'content';
+		return $res;
+	}
+}
+
+BB_REST::register();

@@ -5,10 +5,6 @@
  * is trivial to reason about and test. Each returns:
  *   array{ status: 'pass'|'warn'|'fail'|'na', detail: string }
  *
- * Phase 2 increment 1 implements the two highest-weight, best-evidenced
- * categories: Machine Readability and Crawler Access. Answer Readiness and
- * Identity follow the same pattern.
- *
  * @package BotsBrief
  */
 
@@ -38,7 +34,7 @@ class BB_Checks {
 	public static function single_h1( $ctx ) {
 		$n = (int) $ctx['a']['h1_count'];
 		if ( 1 === $n ) {
-			return self::r( 'pass', 'Exactly one H1 heading, which is the clear title signal machines expect.' );
+			return self::r( 'pass', 'Exactly one H1 heading, the clear title signal machines expect.' );
 		}
 		if ( 0 === $n ) {
 			return self::r( 'warn', 'No H1 heading found, so there is no clear top-level title for the page.' );
@@ -85,7 +81,7 @@ class BB_Checks {
 	}
 
 	public static function boilerplate_ratio( $ctx ) {
-		$ft = (int) BB_Checks_len( $ctx['a']['full_text'] );
+		$ft = (int) self::len( $ctx['a']['full_text'] );
 		if ( $ft < 1 ) {
 			return self::r( 'na', 'No visible text to measure.' );
 		}
@@ -107,7 +103,7 @@ class BB_Checks {
 	}
 
 	public static function content_depth( $ctx ) {
-		$wc = self::wc( $ctx['a']['main_text'] );
+		$wc = BB_Fetcher::word_count( $ctx['a']['main_text'] );
 		if ( $wc >= 300 ) {
 			return self::r( 'pass', "Around {$wc} words of main content, enough for an AI system to understand and quote." );
 		}
@@ -122,20 +118,20 @@ class BB_Checks {
 	public static function robots_allows_ai( $ctx ) {
 		$robots = $ctx['robots'];
 		if ( empty( $robots['ok'] ) ) {
-			return self::r( 'pass', 'No robots.txt rules block AI crawlers (none found, which means nothing is disallowed).' );
+			return self::r( 'pass', 'No robots.txt rules block AI crawlers.' );
 		}
 		$blocked = array();
-		foreach ( botsbrief_ai_bots() as $bot ) {
+		$bots    = botsbrief_ai_bots();
+		foreach ( $bots as $bot ) {
 			if ( BB_Fetcher::robots_blocks_root( $robots, $bot['ua_token'] ) ) {
 				$blocked[] = $bot['label'];
 			}
 		}
-		$total = count( botsbrief_ai_bots() );
 		if ( ! $blocked ) {
 			return self::r( 'pass', 'robots.txt lets the major AI crawlers in.' );
 		}
 		$names = implode( ', ', array_slice( $blocked, 0, 4 ) );
-		if ( count( $blocked ) <= $total / 2 ) {
+		if ( count( $blocked ) <= count( $bots ) / 2 ) {
 			return self::r( 'warn', 'robots.txt blocks some AI crawlers: ' . $names . '.' );
 		}
 		return self::r( 'fail', 'robots.txt blocks most AI crawlers, including ' . $names . '.' );
@@ -154,8 +150,7 @@ class BB_Checks {
 		if ( 200 !== (int) $ctx['code'] ) {
 			return self::r( 'fail', 'A logged-out crawler did not get a normal page back (HTTP ' . (int) $ctx['code'] . ').' );
 		}
-		$mc = (int) $ctx['a']['main_chars'];
-		if ( $mc > 200 ) {
+		if ( (int) $ctx['a']['main_chars'] > 200 ) {
 			return self::r( 'pass', 'A logged-out crawler sees the full content, so nothing is hidden behind a login or cookie wall.' );
 		}
 		return self::r( 'warn', 'A logged-out crawler sees very little content, which can mean a login, paywall, or cookie wall is hiding it.' );
@@ -172,20 +167,136 @@ class BB_Checks {
 		return self::r( 'fail', 'The page returns HTTP ' . $code . ' to crawlers, so they cannot read it.' );
 	}
 
+	/* ---------------- Answer Readiness ---------------- */
+
+	public static function answer_first( $ctx ) {
+		$wc = BB_Fetcher::word_count( $ctx['a']['first_para'] );
+		if ( 0 === $wc ) {
+			return self::r( 'fail', 'The page does not open with a paragraph, so there is no direct answer for an AI system to lift.' );
+		}
+		if ( $wc >= 12 && $wc <= 90 ) {
+			return self::r( 'pass', 'The page opens with a concise lead paragraph, which is ideal for a direct answer.' );
+		}
+		if ( $wc > 90 ) {
+			return self::r( 'warn', 'The opening paragraph is long, so the direct answer is buried. A short lead reads better to AI systems.' );
+		}
+		return self::r( 'warn', 'The opening paragraph is very short, so it may not give a complete answer.' );
+	}
+
+	public static function qa_structure( $ctx ) {
+		if ( $ctx['a']['has_faq'] ) {
+			return self::r( 'pass', 'The page uses question-style headings or an FAQ block, which maps cleanly to how people ask AI systems.' );
+		}
+		return self::r( 'warn', 'No question-style headings or FAQ found. Phrasing some sections as the questions people ask helps AI answer with your content.' );
+	}
+
+	public static function scannable( $ctx ) {
+		$lists = (int) $ctx['a']['lists'] + (int) $ctx['a']['tables'];
+		$paras = $ctx['a']['paras'];
+		if ( $lists >= 1 ) {
+			return self::r( 'pass', 'The page uses lists or tables, which break information into extractable chunks.' );
+		}
+		if ( ! $paras ) {
+			return self::r( 'warn', 'No paragraphs or lists detected, so the content is hard to scan.' );
+		}
+		if ( self::median( $paras ) <= 100 ) {
+			return self::r( 'pass', 'Paragraphs are a readable length, so the content scans well.' );
+		}
+		return self::r( 'warn', 'Paragraphs are long and there are no lists or tables, so the content is dense to scan.' );
+	}
+
+	public static function descriptive_headings( $ctx ) {
+		$texts = $ctx['a']['heading_texts'];
+		if ( ! $texts ) {
+			return self::r( 'na', 'No headings to assess.' );
+		}
+		$generic = 0;
+		foreach ( $texts as $t ) {
+			if ( self::is_generic_heading( $t ) ) {
+				$generic++;
+			}
+		}
+		if ( 0 === $generic ) {
+			return self::r( 'pass', 'Headings describe their sections, which helps an AI system understand the page outline.' );
+		}
+		return self::r( 'warn', "{$generic} heading(s) are generic (like 'Introduction' or 'Section 1'). Descriptive headings tell an AI system what each section is about." );
+	}
+
+	public static function lang_clear( $ctx ) {
+		$paras = $ctx['a']['paras'];
+		if ( ! $paras ) {
+			return self::r( 'na', 'No paragraphs to assess.' );
+		}
+		if ( self::median( $paras ) <= 120 ) {
+			return self::r( 'pass', 'Sentences and paragraphs are a parseable length.' );
+		}
+		return self::r( 'warn', 'Paragraphs run very long, which makes the prose harder for an AI system to parse cleanly.' );
+	}
+
+	/* ---------------- Identity and Freshness ---------------- */
+
+	public static function title_meta( $ctx ) {
+		$t  = trim( (string) $ctx['a']['title'] );
+		$md = trim( (string) $ctx['a']['meta_desc'] );
+		$tl = self::len( $t );
+		$ht = ( '' !== $t && $tl >= 10 && $tl <= 80 );
+		$hm = ( '' !== $md );
+		if ( $ht && $hm ) {
+			return self::r( 'pass', 'The page has a sensible title and a meta description.' );
+		}
+		if ( $ht || $hm ) {
+			return self::r( 'warn', 'The page is missing a clear title or a meta description.' );
+		}
+		return self::r( 'fail', 'The page has neither a usable title nor a meta description, so AI systems have little to summarise it with.' );
+	}
+
+	public static function author_visible( $ctx ) {
+		if ( $ctx['a']['has_author'] ) {
+			return self::r( 'pass', 'An author is visible, which is a trust signal AI systems use.' );
+		}
+		return self::r( 'warn', 'No visible author. A byline helps AI systems attribute and trust the content.' );
+	}
+
+	public static function dates_visible( $ctx ) {
+		if ( $ctx['a']['has_dates'] ) {
+			return self::r( 'pass', 'A published or updated date is visible, which signals freshness.' );
+		}
+		return self::r( 'warn', 'No visible date. A published or updated date helps AI systems judge how current the page is.' );
+	}
+
+	public static function html_lang( $ctx ) {
+		if ( '' !== trim( (string) $ctx['a']['html_lang'] ) ) {
+			return self::r( 'pass', 'The page declares its language, so AI systems handle it correctly.' );
+		}
+		return self::r( 'warn', 'The <html> tag has no lang attribute, so the page language is left for machines to guess.' );
+	}
+
+	/* ---------------- helpers ---------------- */
+
 	private static function r( $status, $detail ) {
 		return array( 'status' => $status, 'detail' => $detail );
 	}
 
-	private static function wc( $text ) {
-		$text = trim( (string) $text );
-		if ( '' === $text ) {
+	private static function median( $arr ) {
+		if ( ! $arr ) {
 			return 0;
 		}
-		return count( preg_split( '/\s+/', $text ) );
+		sort( $arr );
+		$n = count( $arr );
+		$m = intdiv( $n, 2 );
+		return ( 0 === $n % 2 ) ? ( $arr[ $m - 1 ] + $arr[ $m ] ) / 2 : $arr[ $m ];
 	}
-}
 
-/** Small helper mirrored from the fetcher for multibyte-safe length. */
-function BB_Checks_len( $text ) {
-	return function_exists( 'mb_strlen' ) ? mb_strlen( (string) $text ) : strlen( (string) $text );
+	private static function is_generic_heading( $text ) {
+		$t = strtolower( trim( $text ) );
+		$exact = array( 'introduction', 'intro', 'overview', 'conclusion', 'summary', 'untitled', 'read more', 'more', 'contents', 'table of contents' );
+		if ( in_array( $t, $exact, true ) ) {
+			return true;
+		}
+		return (bool) preg_match( '/^(section|part|step|chapter)\s*\d+$/', $t );
+	}
+
+	private static function len( $text ) {
+		return function_exists( 'mb_strlen' ) ? mb_strlen( (string) $text ) : strlen( (string) $text );
+	}
 }
