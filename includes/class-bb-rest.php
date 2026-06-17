@@ -56,6 +56,29 @@ class BB_REST {
 				'callback'            => array( __CLASS__, 'grade_post' ),
 			)
 		);
+
+		// AI bot activity for the AI Activity dashboard.
+		register_rest_route(
+			self::NS,
+			'/bots',
+			array(
+				'methods'             => 'GET',
+				'permission_callback' => function () {
+					return current_user_can( 'manage_options' );
+				},
+				'args'                => array(
+					'days' => array(
+						'type'    => 'integer',
+						'default' => 30,
+					),
+				),
+				'callback'            => function ( $req ) {
+					$days = absint( $req->get_param( 'days' ) );
+					$days = $days > 0 ? min( 90, $days ) : 30;
+					return BB_Bot_Monitor::dashboard( $days );
+				},
+			)
+		);
 	}
 
 	public static function grade( $req ) {
