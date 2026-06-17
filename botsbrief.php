@@ -42,4 +42,7 @@ require_once OKFWP_DIR . 'includes/class-bb-checks.php';
 require_once OKFWP_DIR . 'includes/class-bb-suggestions.php';
 require_once OKFWP_DIR . 'includes/class-bb-grader.php';
 require_once OKFWP_DIR . 'includes/class-bb-rest.php';
+if ( is_admin() ) {
+	require_once OKFWP_DIR . 'includes/class-bb-admin-grade.php';
+}
 
