@@ -271,6 +271,95 @@ class BB_Checks {
 		return self::r( 'warn', 'The <html> tag has no lang attribute, so the page language is left for machines to guess.' );
 	}
 
+	/* ---------------- Grounding Readiness (based on Dan Petrovic's grounding research, Dejan.ai) ---------------- */
+
+	public static function answer_first_150( $ctx ) {
+		$wc = BB_Fetcher::word_count( $ctx['a']['first_para'] );
+		if ( 0 === $wc ) {
+			return self::r( 'fail', 'No opening paragraph, so there is no answer in the lead for an AI model to extract.' );
+		}
+		$offset = (int) $ctx['a']['first_para_offset'];
+		if ( $offset <= 150 && $wc >= 12 ) {
+			return self::r( 'pass', 'The answer is in the first 150 words, where extractive models pull from almost wholesale.' );
+		}
+		if ( $offset <= 150 ) {
+			return self::r( 'warn', 'There is content in the first 150 words, but the opener is very short for a complete answer.' );
+		}
+		return self::r( 'fail', "The first real paragraph starts around word {$offset}, past the lead window models extract from." );
+	}
+
+	public static function clean_lead( $ctx ) {
+		$pct = (int) round( ( (float) $ctx['a']['lead_anchor_ratio'] ) * 100 );
+		if ( $pct < 20 ) {
+			return self::r( 'pass', "The lead is {$pct}% link text, so it reads as content rather than navigation." );
+		}
+		if ( $pct <= 40 ) {
+			return self::r( 'warn', "The lead is {$pct}% link text. Menus and link lists in the lead compete with your content for the model's limited budget." );
+		}
+		return self::r( 'fail', "The lead is {$pct}% link text, so structural noise crowds out your content in the part models read first." );
+	}
+
+	public static function front_loaded( $ctx ) {
+		$words  = (int) $ctx['a']['main_words'];
+		$offset = (int) $ctx['a']['first_para_offset'];
+		if ( $words < 120 ) {
+			return self::r( 'na', 'Too little content to judge front-loading.' );
+		}
+		if ( $offset <= 150 ) {
+			return self::r( 'pass', 'The key content is front-loaded, so it fits inside the budget models extract per source.' );
+		}
+		if ( $words > 2500 ) {
+			return self::r( 'fail', "This page is long (around {$words} words) and the answer is not front-loaded, so most of it falls outside the extraction budget." );
+		}
+		return self::r( 'warn', 'Front-load the key points. Extraction plateaus well before the end of a long page, so what comes first counts most.' );
+	}
+
+	public static function modular_headers( $ctx ) {
+		$n = (int) $ctx['a']['subhead_count'];
+		if ( $n < 1 ) {
+			return self::r( 'warn', 'No subheadings, so the page is not broken into answerable sections.' );
+		}
+		$ratio = $ctx['a']['subheads_answered'] / $n;
+		if ( $ratio >= 0.8 ) {
+			return self::r( 'pass', 'Subheadings are followed directly by a substantive answer, which matches how models parse for sub-queries.' );
+		}
+		if ( $ratio >= 0.5 ) {
+			return self::r( 'warn', 'Some subheadings are not followed by a direct answer, so those sections are harder to extract cleanly.' );
+		}
+		return self::r( 'fail', 'Most subheadings are not followed by a direct answer, so the page does not map onto the questions models ask.' );
+	}
+
+	public static function concrete_details( $ctx ) {
+		$numbers      = (int) $ctx['a']['number_count'];
+		$lists        = (int) $ctx['a']['lists'] + (int) $ctx['a']['tables'];
+		$words        = max( 1, (int) $ctx['a']['main_words'] );
+		$superl_per_k = ( $ctx['a']['superlative_count'] / $words ) * 1000;
+		$concrete     = ( $numbers >= 5 ) || ( $lists >= 1 && $numbers >= 2 );
+		if ( $superl_per_k >= 8 ) {
+			return self::r( 'warn', 'The page is heavy on promotional language. Models filter that out and keep verifiable, concrete facts.' );
+		}
+		if ( $concrete ) {
+			return self::r( 'pass', 'The page leans on concrete details (numbers, specifics) rather than promotional claims.' );
+		}
+		return self::r( 'warn', 'Few concrete details (numbers, specs, steps). Specifics are what models extract and trust.' );
+	}
+
+	public static function self_contained( $ctx ) {
+		$s = (int) $ctx['a']['sentence_count'];
+		if ( $s < 5 ) {
+			return self::r( 'na', 'Too few sentences to assess.' );
+		}
+		$ratio = $ctx['a']['pronoun_openers'] / $s;
+		$pct   = (int) round( $ratio * 100 );
+		if ( $ratio < 0.12 ) {
+			return self::r( 'pass', 'Sentences mostly stand on their own, so they keep their meaning when extracted in isolation.' );
+		}
+		if ( $ratio < 0.2 ) {
+			return self::r( 'warn', "About {$pct}% of sentences open with a back-reference (This, It, They), which loses meaning when a model lifts them alone." );
+		}
+		return self::r( 'fail', "Around {$pct}% of sentences open with a back-reference, so many lose their meaning when extracted on their own." );
+	}
+
 	/* ---------------- helpers ---------------- */
 
 	private static function r( $status, $detail ) {

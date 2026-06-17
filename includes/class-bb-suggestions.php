@@ -127,6 +127,36 @@ class BB_Suggestions {
 				'why'  => 'The lang attribute tells machines which language the page is in, so they handle and match it correctly.',
 				'how'  => 'This comes from Settings, General, Site Language and is output by your theme. If it is missing, raise it with your theme author.',
 			),
+			'answer_first_150' => array(
+				'what' => 'The direct answer is not in the first 150 words.',
+				'why'  => 'Research by Dan Petrovic (Dejan.ai) on AI grounding shows models extract heavily from the opening of a page and pull the lead almost wholesale. An answer further down may never be read.',
+				'how'  => 'Put a clear, direct answer to the page\'s main question immediately after the H1, then expand on it below.',
+			),
+			'clean_lead' => array(
+				'what' => 'The lead of the page is crowded with links and navigation.',
+				'why'  => 'Petrovic\'s grounding research shows structural noise in the lead is treated as content and competes with your actual answer for a limited extraction budget.',
+				'how'  => 'Keep the first few hundred words as clean prose. Move menus, link lists, and long tables of contents out of the lead.',
+			),
+			'front_loaded' => array(
+				'what' => 'The key content is not near the top, and the page may be long.',
+				'why'  => 'Grounding plateaus at roughly 540 words per source (Dan Petrovic, Dejan.ai), so a long page gets only partial coverage and anything important near the end is likely missed.',
+				'how'  => 'Lead with the most important points. If the page must be long, put the answer and the key facts first.',
+			),
+			'modular_headers' => array(
+				'what' => 'Some subheadings are not followed by a direct answer.',
+				'why'  => 'AI models split a page into sections to answer specific sub-queries, and a heading followed immediately by a factual answer maps onto that (Petrovic, Dejan.ai).',
+				'how'  => 'Phrase each H2 or H3 as the question or claim, then answer it directly in the first sentence underneath.',
+			),
+			'concrete_details' => array(
+				'what' => 'The page leans on promotional language rather than concrete detail.',
+				'why'  => 'Research shows AI models filter out time sensitive promotional claims and keep verifiable specifics like prices, numbers, and steps.',
+				'how'  => 'Add concrete data: specific figures, specifications, steps, and dates. Trim superlatives that carry no information.',
+			),
+			'self_contained' => array(
+				'what' => 'Many sentences depend on the ones before them to make sense.',
+				'why'  => 'Google pulls exact sentences rather than paraphrases (Petrovic, Dejan.ai), so a sentence that opens with "This" or "It" loses its meaning when extracted on its own.',
+				'how'  => 'Make key sentences stand alone. Name the subject instead of opening with a back reference like "This" or "It".',
+			),
 		);
 	}
 }

@@ -25,7 +25,7 @@ class BB_Grader {
 		return array(
 			'machine_readability' => array(
 				'label'  => 'Machine Readability',
-				'weight' => 38,
+				'weight' => 30,
 				'checks' => array(
 					'content_in_html'   => 12,
 					'single_h1'         => 4,
@@ -38,7 +38,7 @@ class BB_Grader {
 			),
 			'crawler_access' => array(
 				'label'  => 'Crawler Access',
-				'weight' => 27,
+				'weight' => 22,
 				'checks' => array(
 					'robots_allows_ai'       => 10,
 					'not_noindex'            => 7,
@@ -46,20 +46,31 @@ class BB_Grader {
 					'http_ok'                => 4,
 				),
 			),
+			'grounding_readiness' => array(
+				'label'  => 'Grounding Readiness',
+				'weight' => 23,
+				'checks' => array(
+					'answer_first_150' => 6,
+					'clean_lead'       => 5,
+					'modular_headers'  => 4,
+					'front_loaded'     => 3,
+					'concrete_details' => 3,
+					'self_contained'   => 2,
+				),
+			),
 			'answer_readiness' => array(
 				'label'  => 'Answer Readiness',
-				'weight' => 20,
+				'weight' => 12,
 				'checks' => array(
-					'answer_first'         => 5,
-					'qa_structure'         => 5,
-					'scannable'            => 4,
+					'qa_structure'         => 4,
+					'scannable'            => 3,
 					'descriptive_headings' => 3,
-					'lang_clear'           => 3,
+					'lang_clear'           => 2,
 				),
 			),
 			'identity' => array(
 				'label'  => 'Identity and Freshness',
-				'weight' => 15,
+				'weight' => 13,
 				'checks' => array(
 					'title_meta'     => 4,
 					'author_visible' => 4,
@@ -92,6 +103,12 @@ class BB_Grader {
 			'author_visible'         => 'Author is visible',
 			'dates_visible'          => 'Published or updated date is visible',
 			'html_lang'              => 'Declares the page language',
+			'answer_first_150'       => 'Answer in the first 150 words',
+			'clean_lead'             => 'Lead is free of structural noise',
+			'modular_headers'        => 'Subheadings followed by a direct answer',
+			'front_loaded'           => 'Key content is front-loaded',
+			'concrete_details'       => 'Concrete details over promotional claims',
+			'self_contained'         => 'Sentences make sense on their own',
 		);
 	}
 

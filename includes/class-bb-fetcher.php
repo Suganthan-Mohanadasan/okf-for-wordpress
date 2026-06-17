@@ -17,6 +17,9 @@ class BB_Fetcher {
 	/** A realistic, current GPTBot UA. Configurable later via settings. */
 	const DEFAULT_UA = 'Mozilla/5.0 (compatible; GPTBot/1.1; +https://openai.com/gptbot)';
 
+	/** Words of the lead region the grounding checks examine (Petrovic: noise in the lead competes for budget). */
+	const LEAD_WORDS = 800;
+
 	/**
 	 * GET a URL as a cookieless AI bot. Cookieless on purpose so a login or
 	 * cookie wall reveals itself.
@@ -52,33 +55,42 @@ class BB_Fetcher {
 	}
 
 	/**
-	 * Parse HTML once and pull every structural signal the checks need. Reads
-	 * that depend on the full document happen before the destructive removals.
+	 * Parse HTML once and pull every structural signal the checks need.
 	 *
 	 * @return array
 	 */
 	public static function analyse( $html ) {
 		$empty = array(
-			'main_text'      => '',
-			'full_text'      => '',
-			'h1_count'       => 0,
-			'heading_levels' => array(),
-			'heading_texts'  => array(),
-			'has_main'       => false,
-			'anchor_chars'   => 0,
-			'main_chars'     => 0,
-			'meta_robots'    => '',
-			'title'          => '',
-			'meta_desc'      => '',
-			'has_canonical'  => false,
-			'html_lang'      => '',
-			'has_author'     => false,
-			'has_dates'      => false,
-			'lists'          => 0,
-			'tables'         => 0,
-			'first_para'     => '',
-			'paras'          => array(),
-			'has_faq'        => false,
+			'main_text'         => '',
+			'full_text'         => '',
+			'main_words'        => 0,
+			'h1_count'          => 0,
+			'heading_levels'    => array(),
+			'heading_texts'     => array(),
+			'has_main'          => false,
+			'anchor_chars'      => 0,
+			'main_chars'        => 0,
+			'meta_robots'       => '',
+			'title'             => '',
+			'meta_desc'         => '',
+			'has_canonical'     => false,
+			'html_lang'         => '',
+			'has_author'        => false,
+			'has_dates'         => false,
+			'lists'             => 0,
+			'tables'            => 0,
+			'first_para'        => '',
+			'first_para_offset' => 0,
+			'paras'             => array(),
+			'has_faq'           => false,
+			// Grounding signals (SRO).
+			'lead_anchor_ratio' => 0.0,
+			'subhead_count'     => 0,
+			'subheads_answered' => 0,
+			'number_count'      => 0,
+			'superlative_count' => 0,
+			'sentence_count'    => 0,
+			'pronoun_openers'   => 0,
 		);
 		if ( '' === trim( (string) $html ) ) {
 			return $empty;
@@ -141,11 +153,14 @@ class BB_Fetcher {
 
 		$main_text = self::normalise( $root ? $root->textContent : '' );
 
-		$anchor_chars = 0;
-		$lists        = 0;
-		$tables       = 0;
-		$first_para   = '';
-		$paras        = array();
+		$anchor_chars     = 0;
+		$lists            = 0;
+		$tables           = 0;
+		$first_para       = '';
+		$paras            = array();
+		$subhead_count    = 0;
+		$subheads_ans     = 0;
+		$lead_anchor_rat  = 0.0;
 		if ( $root ) {
 			foreach ( $xpath->query( './/a', $root ) as $a ) {
 				$anchor_chars += self::len( self::normalise( $a->textContent ) );
@@ -162,40 +177,118 @@ class BB_Fetcher {
 				}
 				$paras[] = self::word_count( $t );
 			}
+
+			// Lead region: link density across the first LEAD_WORDS words (structural noise check).
+			$lead = array( 'limit' => self::LEAD_WORDS, 'count' => 0, 'chars' => 0, 'anchor' => 0, 'done' => false );
+			self::lead_walk( $root, false, $lead );
+			$lead_anchor_rat = $lead['chars'] > 0 ? $lead['anchor'] / $lead['chars'] : 0.0;
+
+			// Modular headers: each H2/H3 followed by a real content block (a direct answer).
+			foreach ( $xpath->query( './/h2 | .//h3', $root ) as $h ) {
+				$subhead_count++;
+				$sib = $h->nextSibling;
+				while ( $sib && XML_ELEMENT_NODE !== $sib->nodeType ) {
+					$sib = $sib->nextSibling;
+				}
+				if ( $sib && self::word_count( self::normalise( $sib->textContent ) ) >= 8 ) {
+					$subheads_ans++;
+				}
+			}
 		}
 
-		$has_faq = $has_faq_schema
-			|| ( $root && $xpath->query( './/dl | .//details', $root )->length )
-			|| self::any_question( $heading_texts );
+		// First-paragraph offset in words (for "answer in the first 150 words").
+		$first_para_offset = 0;
+		if ( '' !== $first_para ) {
+			$probe = function_exists( 'mb_substr' ) ? mb_substr( $first_para, 0, 50 ) : substr( $first_para, 0, 50 );
+			$pos   = stripos( $main_text, $probe );
+			if ( false !== $pos && $pos > 0 ) {
+				$first_para_offset = self::word_count( substr( $main_text, 0, $pos ) );
+			}
+		}
+
+		// Concreteness + self-containment heuristics over the main text.
+		$number_count = preg_match_all( '/(?<![\w])\d[\d.,]*/', $main_text );
+		$superlatives = 'best|greatest|amazing|incredible|ultimate|revolutionary|leading|premier|world-class|cutting-edge|unmatched|unbeatable|finest|top-notch|game-changing|state-of-the-art|exceptional|outstanding';
+		$superl_count = preg_match_all( '/\b(?:' . $superlatives . ')\b/i', $main_text );
+
+		$sentences       = preg_split( '/(?<=[.!?])\s+/', $main_text, -1, PREG_SPLIT_NO_EMPTY );
+		$sentence_count  = is_array( $sentences ) ? count( $sentences ) : 0;
+		$pronoun_openers = 0;
+		if ( $sentences ) {
+			foreach ( $sentences as $s ) {
+				if ( preg_match( '/^(this|that|it|these|those|they|there|here)\b/i', trim( $s ) ) ) {
+					$pronoun_openers++;
+				}
+			}
+		}
 
 		return array(
-			'main_text'      => $main_text,
-			'full_text'      => $full_text,
-			'h1_count'       => $h1_count,
-			'heading_levels' => $heading_levels,
-			'heading_texts'  => $heading_texts,
-			'has_main'       => $has_main,
-			'anchor_chars'   => $anchor_chars,
-			'main_chars'     => self::len( $main_text ),
-			'meta_robots'    => $robots,
-			'title'          => $title,
-			'meta_desc'      => $metadesc,
-			'has_canonical'  => $canon,
-			'html_lang'      => trim( $lang ),
-			'has_author'     => $has_author,
-			'has_dates'      => $has_dates,
-			'lists'          => $lists,
-			'tables'         => $tables,
-			'first_para'     => $first_para,
-			'paras'          => $paras,
-			'has_faq'        => (bool) $has_faq,
+			'main_text'         => $main_text,
+			'full_text'         => $full_text,
+			'main_words'        => self::word_count( $main_text ),
+			'h1_count'          => $h1_count,
+			'heading_levels'    => $heading_levels,
+			'heading_texts'     => $heading_texts,
+			'has_main'          => $has_main,
+			'anchor_chars'      => $anchor_chars,
+			'main_chars'        => self::len( $main_text ),
+			'meta_robots'       => $robots,
+			'title'             => $title,
+			'meta_desc'         => $metadesc,
+			'has_canonical'     => $canon,
+			'html_lang'         => trim( $lang ),
+			'has_author'        => $has_author,
+			'has_dates'         => $has_dates,
+			'lists'             => $lists,
+			'tables'            => $tables,
+			'first_para'        => $first_para,
+			'first_para_offset' => $first_para_offset,
+			'paras'             => $paras,
+			'has_faq'           => $has_faq_schema || ( $root && $xpath->query( './/dl | .//details', $root )->length ) || self::any_question( $heading_texts ),
+			'lead_anchor_ratio' => $lead_anchor_rat,
+			'subhead_count'     => $subhead_count,
+			'subheads_answered' => $subheads_ans,
+			'number_count'      => (int) $number_count,
+			'superlative_count' => (int) $superl_count,
+			'sentence_count'    => $sentence_count,
+			'pronoun_openers'   => $pronoun_openers,
 		);
 	}
 
+	/** Pre-order walk of the lead region, counting words and anchor-text chars up to a word cap. */
+	private static function lead_walk( $node, $in_anchor, &$out ) {
+		if ( $out['done'] || ! $node->childNodes ) {
+			return;
+		}
+		foreach ( $node->childNodes as $child ) {
+			if ( $out['done'] ) {
+				return;
+			}
+			if ( XML_TEXT_NODE === $child->nodeType ) {
+				$t = self::normalise( $child->textContent );
+				if ( '' === $t ) {
+					continue;
+				}
+				foreach ( preg_split( '/\s+/', $t ) as $w ) {
+					if ( $out['count'] >= $out['limit'] ) {
+						$out['done'] = true;
+						return;
+					}
+					$len             = self::len( $w ) + 1;
+					$out['count']   += 1;
+					$out['chars']   += $len;
+					if ( $in_anchor ) {
+						$out['anchor'] += $len;
+					}
+				}
+			} elseif ( XML_ELEMENT_NODE === $child->nodeType ) {
+				self::lead_walk( $child, $in_anchor || 'a' === strtolower( $child->nodeName ), $out );
+			}
+		}
+	}
+
 	/**
-	 * Coverage: fraction of the expected text's 8-word shingles present in the
-	 * haystack. Detects JS-injected content (low coverage = the words a crawler
-	 * needs are not in the server HTML).
+	 * Coverage: fraction of the expected text's 8-word shingles present in the haystack.
 	 *
 	 * @return float 0..1
 	 */
