@@ -254,8 +254,8 @@ function okfwp_render_audit_page() {
 	$audit = okfwp_link_audit( $store['graph'] );
 
 	echo '<div class="wrap okfwp">';
-	// Admin CSS is enqueued via okfwp_admin_assets (admin_enqueue_scripts).
-	echo okfwp_admin_header( OKFWP_VERSION ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- trusted internal markup
+	// Admin CSS is enqueued by BB_Admin::assets (admin_enqueue_scripts).
+	echo okfwp_admin_header( 'Link Audit', 'Internal linking insights from your published content. Orphans, internal authority, and link opportunities.' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- trusted internal markup
 	echo okfwp_audit_body( $audit ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- built with esc_html/esc_url/intval internally
 	echo '</div>';
 }

@@ -67,7 +67,7 @@ function okfwp_graph_build( $graph ) {
 }
 
 /** The knowledge graph card markup. The data payload and viz script are
- * enqueued in okfwp_admin_assets, so this function prints no inline scripts. */
+ * enqueued by BB_Admin::assets on the Tools page, so this prints no inline scripts. */
 function okfwp_admin_graph( $graph ) {
 	$built = okfwp_graph_build( $graph );
 	$note  = $built['note'];

@@ -10,63 +10,10 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 
 /* -------------------------------------------------------------------------
- * Admin menu + page
+ * Admin menu, assets, and the SPA mount are owned by BB_Admin
+ * (includes/class-bb-admin.php). This file keeps the legacy render functions
+ * (Tools, Experimental, Settings), the admin CSS, and the settings store.
  * ---------------------------------------------------------------------- */
-
-add_action( 'admin_menu', function () {
-	add_menu_page(
-		'BotsBrief',
-		'BotsBrief',
-		'manage_options',
-		'okf-for-wordpress',
-		'okfwp_render_admin_page',
-		'dashicons-share-alt',
-		80
-	);
-	add_submenu_page( 'okf-for-wordpress', 'BotsBrief', 'Dashboard', 'manage_options', 'okf-for-wordpress', 'okfwp_render_admin_page' );
-	add_submenu_page( 'okf-for-wordpress', 'BotsBrief Settings', 'Settings', 'manage_options', 'okf-settings', 'okfwp_render_settings_page' );
-	add_submenu_page( 'okf-for-wordpress', 'BotsBrief Link Audit', 'Link Audit', 'manage_options', 'okf-link-audit', 'okfwp_render_audit_page' );
-} );
-
-add_action( 'admin_enqueue_scripts', 'okfwp_admin_assets' );
-
-/** True only on the three BotsBrief admin screens. */
-function okfwp_is_admin_page( $hook ) {
-	foreach ( array( 'okf-for-wordpress', 'okf-settings', 'okf-link-audit' ) as $slug ) {
-		if ( false !== strpos( (string) $hook, $slug ) ) {
-			return true;
-		}
-	}
-	return false;
-}
-
-/**
- * Enqueue the admin CSS and (on the dashboard) the graph script + data.
- * Everything is attached to src-less registered handles via the inline
- * APIs, so nothing is printed as a raw <script>/<style> tag.
- */
-function okfwp_admin_assets( $hook ) {
-	if ( ! okfwp_is_admin_page( $hook ) ) {
-		return;
-	}
-
-	wp_register_style( 'okfwp-admin', false, array(), OKFWP_VERSION );
-	wp_enqueue_style( 'okfwp-admin' );
-	wp_add_inline_style( 'okfwp-admin', okfwp_admin_css() );
-
-	// The graph only renders on the dashboard (the top-level page).
-	if ( 'toplevel_page_okf-for-wordpress' === $hook ) {
-		$store = get_option( 'okfwp_bundle' );
-		$graph = ( is_array( $store ) && isset( $store['graph'] ) ) ? $store['graph'] : array( 'nodes' => array(), 'edges' => array() );
-		$built = okfwp_graph_build( $graph );
-		$json  = wp_json_encode( $built['payload'], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT );
-
-		wp_register_script( 'okfwp-graph', false, array(), OKFWP_VERSION, true );
-		wp_enqueue_script( 'okfwp-graph' );
-		wp_add_inline_script( 'okfwp-graph', 'window.OKFWP_GRAPH=' . $json . ';', 'before' );
-		wp_add_inline_script( 'okfwp-graph', okfwp_graph_js() );
-	}
-}
 
 /* -------------------------------------------------------------------------
  * Settings
@@ -141,8 +88,9 @@ function okfwp_render_settings_page() {
 	$site = wp_parse_url( home_url(), PHP_URL_HOST );
 
 	echo '<div class="wrap okfwp">';
-	// Admin CSS is enqueued via okfwp_admin_assets (admin_enqueue_scripts).
-	echo okfwp_admin_header( OKFWP_VERSION ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- trusted internal markup
+	// Admin CSS is enqueued by BB_Admin::assets (admin_enqueue_scripts).
+	echo okfwp_admin_header( 'Settings', 'Configure BotsBrief. More sections arrive with the grade, activity, and agent features.' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- trusted internal markup
+	echo okfwp_admin_tabs( 'okf-settings', array( 'okf' => 'OKF Bundle' ), 'okf' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped internally
 
 	if ( $saved ) {
 		echo '<div class="notice notice-success is-dismissible"><p>Settings saved and bundle regenerated.</p></div>';
@@ -192,9 +140,44 @@ function okfwp_render_settings_page() {
 	echo '</div></form></div>';
 }
 
-function okfwp_render_admin_page() {
-	$home    = home_url( '/' );
-	$version = esc_html( OKFWP_VERSION );
+/** A WordPress nav-tab bar for a tabbed admin page. Returns escaped HTML. */
+function okfwp_admin_tabs( $page, $tabs, $active ) {
+	$h = '<h2 class="nav-tab-wrapper okfwp-tabs">';
+	foreach ( $tabs as $slug => $label ) {
+		$url = add_query_arg( array( 'page' => $page, 'tab' => $slug ), admin_url( 'admin.php' ) );
+		$cls = 'nav-tab' . ( $slug === $active ? ' nav-tab-active' : '' );
+		$h  .= '<a class="' . esc_attr( $cls ) . '" href="' . esc_url( $url ) . '">' . esc_html( $label ) . '</a>';
+	}
+	$h .= '</h2>';
+	return $h;
+}
+
+/**
+ * Render the Experimental page: a tabbed home for optional, unproven, and
+ * legacy features. OKF Bundle is the first tab; new experiments slot in as
+ * further tabs.
+ */
+function okfwp_render_experimental_page() {
+	$tabs = array( 'okf' => 'OKF Bundle' );
+	$tab  = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : 'okf'; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+	if ( ! isset( $tabs[ $tab ] ) ) {
+		$tab = 'okf';
+	}
+
+	echo '<div class="wrap okfwp">';
+	echo okfwp_admin_header( 'Experimental', 'Optional and legacy features, kept off the main product path.' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- trusted internal markup
+	echo okfwp_admin_tabs( 'botsbrief-experimental', $tabs, $tab ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped internally
+
+	if ( 'okf' === $tab ) {
+		okfwp_render_okf_bundle_tab();
+	}
+
+	echo '</div>'; // .wrap
+}
+
+/** The OKF Bundle tab: the bundle (generate, serve, preview) plus its graph. */
+function okfwp_render_okf_bundle_tab() {
+	$home = home_url( '/' );
 
 	// Regenerate on demand, otherwise show the stored bundle.
 	if ( isset( $_POST['okfwp_generate'] ) && check_admin_referer( 'okfwp_generate' ) ) {
@@ -211,11 +194,7 @@ function okfwp_render_admin_page() {
 	$index_url = esc_url( $home . 'okf/' );
 	$fallback  = esc_url( add_query_arg( 'okf', 'index.md', $home ) );
 
-	echo '<div class="wrap okfwp">';
-	// Admin CSS is enqueued via okfwp_admin_assets (admin_enqueue_scripts).
-	echo okfwp_admin_header( $version ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- trusted internal markup
-
-	// Knowledge graph visualisation (full width).
+	// Knowledge graph (rides with the bundle it visualises).
 	if ( is_array( $store ) && ! empty( $store['graph']['nodes'] ) ) {
 		echo okfwp_admin_graph( $store['graph'] ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- trusted internal markup (escaped within)
 	}
@@ -307,13 +286,11 @@ function okfwp_render_admin_page() {
 	echo '</div>'; // .okfwp-side
 	echo '</div>'; // .okfwp-cols
 
-	echo '<p class="okfwp-foot okfwp-mono">BotsBrief v' . esc_html( $version ) . ' &middot; Built by Suganthan Mohanadasan &middot; GPL v2 or later</p>';
-
-	echo '</div>'; // .wrap
+	echo '<p class="okfwp-foot okfwp-mono">BotsBrief v' . esc_html( OKFWP_VERSION ) . ' &middot; Built by Suganthan Mohanadasan &middot; GPL v2 or later</p>';
 }
 
-/** The branded page header (mark, kicker, title, version). */
-function okfwp_admin_header( $version ) {
+/** The branded page header (mark, title, subtitle, version). */
+function okfwp_admin_header( $title, $subtitle = '' ) {
 	$mark = '<svg class="okfwp-mark" viewBox="0 0 52 52" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">'
 		. '<rect width="52" height="52" rx="12" fill="#eef3fa"/>'
 		. '<path d="M16 18 L26 26 M37 15 L26 26 M26 26 L19 37 M26 26 L35 36" stroke="#2c5e9c" stroke-width="2.2" stroke-linecap="round"/>'
@@ -324,11 +301,13 @@ function okfwp_admin_header( $version ) {
 		. '<circle cx="35" cy="36" r="3.6" fill="#2c5e9c"/>'
 		. '</svg>';
 
-	return '<div class="okfwp-header">' . $mark
-		. '<div><p class="okfwp-kicker okfwp-mono">$ botsbrief serve</p>'
-		. '<h1 class="okfwp-title">BotsBrief</h1>'
-		. '<p class="okfwp-tag">Agent-ready bundles in the Open Knowledge Format, generated from your published content and served live at <code>/okf/</code>.</p></div>'
-		. '<span class="okfwp-ver okfwp-mono">v' . esc_html( $version ) . '</span></div>';
+	$h  = '<div class="okfwp-header">' . $mark . '<div>';
+	$h .= '<h1 class="okfwp-title">' . esc_html( $title ) . '</h1>';
+	if ( '' !== $subtitle ) {
+		$h .= '<p class="okfwp-tag">' . esc_html( $subtitle ) . '</p>';
+	}
+	$h .= '</div><span class="okfwp-ver okfwp-mono">v' . esc_html( OKFWP_VERSION ) . '</span></div>';
+	return $h;
 }
 
 /** Scoped admin styling, in the site accent. Enqueued via wp_add_inline_style. */

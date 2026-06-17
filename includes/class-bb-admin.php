@@ -1,8 +1,11 @@
 <?php
 /**
- * Registers the SPA-backed admin pages (Grade, AI Activity), mounts the shared
- * bundle, and tells it which view to render plus how to reach the REST API. The
- * SPA renders inside a Shadow DOM, so its styles never touch wp-admin.
+ * Single admin controller for BotsBrief. Registers the whole task-based menu
+ * (Dashboard / Grade / AI Activity / Agent / Tools / Experimental / Settings),
+ * mounts the React SPA on its pages (telling it which view to render and how to
+ * reach the REST API), and enqueues the legacy CSS + knowledge-graph script on
+ * the PHP-rendered pages. The SPA renders inside a Shadow DOM, so its Tailwind
+ * never touches wp-admin.
  *
  * @package BotsBrief
  */
@@ -15,44 +18,95 @@ class BB_Admin {
 
 	const PARENT = 'okf-for-wordpress';
 
-	public static function pages() {
+	/** slug => page hook suffix, captured at menu registration for asset routing. */
+	private static $hooks = array();
+
+	/** React SPA pages. Each mounts the same bundle with a different view. */
+	public static function spa_pages() {
 		return array(
-			'botsbrief-grade'    => array(
-				'title' => 'AI Readiness Grade',
-				'menu'  => 'Grade',
-				'view'  => 'grade',
-			),
-			'botsbrief-activity' => array(
-				'title' => 'AI Activity',
-				'menu'  => 'AI Activity',
-				'view'  => 'bots',
-			),
+			self::PARENT         => array( 'title' => 'BotsBrief', 'menu' => 'Dashboard', 'view' => 'dashboard' ),
+			'botsbrief-grade'    => array( 'title' => 'AI Readiness Grade', 'menu' => 'Grade', 'view' => 'grade' ),
+			'botsbrief-activity' => array( 'title' => 'AI Activity', 'menu' => 'AI Activity', 'view' => 'bots' ),
+			'botsbrief-agent'    => array( 'title' => 'Agent', 'menu' => 'Agent', 'view' => 'agent' ),
+		);
+	}
+
+	/** Legacy PHP-rendered pages (the OKF-era features), re-slotted under the new IA. */
+	public static function legacy_pages() {
+		return array(
+			'botsbrief-link-audit'   => array( 'title' => 'BotsBrief Link Audit', 'menu' => 'Link Audit', 'cb' => 'okfwp_render_audit_page' ),
+			'botsbrief-experimental' => array( 'title' => 'BotsBrief Experimental', 'menu' => 'Experimental', 'cb' => 'okfwp_render_experimental_page' ),
+			'okf-settings'           => array( 'title' => 'BotsBrief Settings', 'menu' => 'Settings', 'cb' => 'okfwp_render_settings_page' ),
 		);
 	}
 
 	public static function register() {
-		add_action( 'admin_menu', array( __CLASS__, 'menu' ), 20 );
+		add_action( 'admin_menu', array( __CLASS__, 'menu' ) );
 		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'assets' ) );
 	}
 
 	public static function menu() {
-		foreach ( self::pages() as $slug => $p ) {
-			add_submenu_page( self::PARENT, $p['title'], $p['menu'], 'manage_options', $slug, array( __CLASS__, 'render' ) );
+		$spa = self::spa_pages();
+
+		// Top-level menu → the Dashboard SPA view. add_submenu_page with the
+		// same slug relabels the first item to "Dashboard" (no duplicate).
+		self::$hooks[ self::PARENT ] = add_menu_page(
+			$spa[ self::PARENT ]['title'],
+			'BotsBrief',
+			'manage_options',
+			self::PARENT,
+			array( __CLASS__, 'render_spa' ),
+			'dashicons-share-alt',
+			80
+		);
+		add_submenu_page( self::PARENT, $spa[ self::PARENT ]['title'], $spa[ self::PARENT ]['menu'], 'manage_options', self::PARENT, array( __CLASS__, 'render_spa' ) );
+
+		// Remaining SPA pages, in IA order.
+		foreach ( array( 'botsbrief-grade', 'botsbrief-activity', 'botsbrief-agent' ) as $slug ) {
+			self::$hooks[ $slug ] = add_submenu_page( self::PARENT, $spa[ $slug ]['title'], $spa[ $slug ]['menu'], 'manage_options', $slug, array( __CLASS__, 'render_spa' ) );
+		}
+
+		// Legacy PHP pages: Tools, Experimental, Settings.
+		foreach ( self::legacy_pages() as $slug => $p ) {
+			self::$hooks[ $slug ] = add_submenu_page( self::PARENT, $p['title'], $p['menu'], 'manage_options', $slug, $p['cb'] );
 		}
 	}
 
-	public static function render() {
-		// Shared mount container; the SPA renders the right view (in a Shadow DOM).
+	/** Shared mount container; the SPA renders the right view (in a Shadow DOM). */
+	public static function render_spa() {
 		echo '<div class="wrap"><div id="botsbrief-admin-root"></div></div>';
 	}
 
-	public static function assets() {
-		// Only a read of the routing param to decide which asset/view to load.
-		$page  = isset( $_GET['page'] ) ? sanitize_text_field( wp_unslash( $_GET['page'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-		$pages = self::pages();
-		if ( ! isset( $pages[ $page ] ) ) {
+	public static function assets( $hook ) {
+		$slug = array_search( $hook, self::$hooks, true );
+		if ( false === $slug ) {
 			return;
 		}
+		$spa = self::spa_pages();
+		if ( isset( $spa[ $slug ] ) ) {
+			self::enqueue_spa( $spa[ $slug ]['view'] );
+			return;
+		}
+		// Legacy page: the v1.3 admin CSS, plus the graph script on the Tools page.
+		wp_register_style( 'okfwp-admin', false, array(), OKFWP_VERSION );
+		wp_enqueue_style( 'okfwp-admin' );
+		wp_add_inline_style( 'okfwp-admin', okfwp_admin_css() );
+
+		if ( 'botsbrief-experimental' === $slug ) {
+			$store = get_option( 'okfwp_bundle' );
+			$graph = ( is_array( $store ) && isset( $store['graph'] ) ) ? $store['graph'] : array( 'nodes' => array(), 'edges' => array() );
+			$built = okfwp_graph_build( $graph );
+			$json  = wp_json_encode( $built['payload'], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT );
+
+			wp_register_script( 'okfwp-graph', false, array(), OKFWP_VERSION, true );
+			wp_enqueue_script( 'okfwp-graph' );
+			wp_add_inline_script( 'okfwp-graph', 'window.OKFWP_GRAPH=' . $json . ';', 'before' );
+			wp_add_inline_script( 'okfwp-graph', okfwp_graph_js() );
+		}
+	}
+
+	/** Enqueue the SPA bundle and tell it the view, REST root, nonce, and target URL. */
+	private static function enqueue_spa( $view ) {
 		$file = OKFWP_DIR . 'build/botsbrief-admin.js';
 		if ( ! file_exists( $file ) ) {
 			return;
@@ -68,10 +122,11 @@ class BB_Admin {
 			'botsbrief-admin',
 			'BotsBriefData',
 			array(
-				'view'   => $pages[ $page ]['view'],
-				'rest'   => esc_url_raw( rest_url( 'botsbrief/v1' ) ),
-				'nonce'  => wp_create_nonce( 'wp_rest' ),
-				'target' => home_url( '/' ),
+				'view'    => $view,
+				'rest'    => esc_url_raw( rest_url( 'botsbrief/v1' ) ),
+				'nonce'   => wp_create_nonce( 'wp_rest' ),
+				'target'  => home_url( '/' ),
+				'version' => 'v' . OKFWP_VERSION,
 			)
 		);
 	}
