@@ -1,11 +1,10 @@
 import { useEffect, useState } from "react"
 import { Group, Loader, Text } from "@mantine/core"
 import { PageShell } from "@/components/brand/PageShell"
-import { GradeReport, type Grade } from "@/components/GradeReport"
 import { BotActivity, type BotData } from "@/components/BotActivity"
 import { Dashboard } from "@/components/Dashboard"
+import { GradeOverview } from "@/components/GradeOverview"
 import { AgentPreview } from "@/components/AgentPreview"
-import { fixture } from "@/lib/fixture"
 import { botsFixture } from "@/lib/fixture-bots"
 
 declare global {
@@ -21,11 +20,11 @@ const VIEWS: View[] = ["dashboard", "grade", "bots", "agent"]
 const META: Record<View, { title: string; subtitle: string }> = {
   dashboard: {
     title: "Dashboard",
-    subtitle: "How readable your site is to AI agents, the fixes that matter most, and which bots are reading it.",
+    subtitle: "Your site's AI readiness at a glance, the agent layer, and which bots are reading you.",
   },
   grade: {
     title: "AI Readiness Grade",
-    subtitle: "An honest, real-time grade of how well AI crawlers and agents can read this page.",
+    subtitle: "A site-wide view of how well AI crawlers and agents can read your pages. Each post is graded in the editor.",
   },
   bots: {
     title: "AI Activity",
@@ -44,41 +43,35 @@ export function App() {
   const raw = cfg?.view ?? devView ?? "dashboard"
   const view: View = (VIEWS as string[]).includes(raw) ? (raw as View) : "dashboard"
 
-  const needGrade = view === "dashboard" || view === "grade"
+  // Only the bot monitor reads from the network now; it queries the database,
+  // so no self-fetch and no loopback. Per-page grading lives in the editor and
+  // a site scan (both later), so the grade views need no live fetch.
   const needBots = view === "dashboard" || view === "bots"
 
-  const [grade, setGrade] = useState<Grade | null>(cfg ? null : fixture)
   const [bots, setBots] = useState<BotData | null>(cfg ? null : botsFixture)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
-    if (!cfg) return
-    const headers = { "X-WP-Nonce": cfg.nonce }
-    const get = (url: string) =>
-      fetch(url, { headers }).then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
-    if (needGrade)
-      get(`${cfg.rest}/grade?url=${encodeURIComponent(cfg.target)}`)
-        .then(setGrade)
-        .catch((e) => setError(String(e?.message ?? e)))
-    if (needBots)
-      get(`${cfg.rest}/bots?days=30`)
-        .then(setBots)
-        .catch((e) => setError(String(e?.message ?? e)))
+    if (!cfg || !needBots) return
+    fetch(`${cfg.rest}/bots?days=30`, { headers: { "X-WP-Nonce": cfg.nonce } })
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
+      .then(setBots)
+      .catch((e) => setError(String(e?.message ?? e)))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   const meta = META[view]
-  const loading = (needGrade && !grade) || (needBots && !bots)
 
   function body() {
     if (view === "agent") return <AgentPreview />
+    if (view === "grade") return <GradeOverview />
     if (error)
       return (
         <Text size="sm" c="red">
           Could not load: {error}
         </Text>
       )
-    if (loading)
+    if (needBots && !bots)
       return (
         <Group gap="xs">
           <Loader size="sm" />
@@ -87,9 +80,8 @@ export function App() {
           </Text>
         </Group>
       )
-    if (view === "dashboard") return <Dashboard grade={grade!} bots={bots!} />
     if (view === "bots") return <BotActivity data={bots!} />
-    return <GradeReport data={grade!} />
+    return <Dashboard bots={bots!} />
   }
 
   return (
