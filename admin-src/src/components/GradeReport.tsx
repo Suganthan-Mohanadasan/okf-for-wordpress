@@ -45,7 +45,7 @@ function SuggestionBox({ s }: { s: NonNullable<Suggestion> }) {
     { h: "How to fix it", t: s.how },
   ]
   return (
-    <Paper radius="sm" p="md" style={{ background: "var(--bb-soft)", borderLeft: "3px solid var(--bb-accent)" }}>
+    <Paper radius="sm" p="md" style={{ background: "var(--bb-soft)" }}>
       <Stack gap="sm">
         {rows.map((r) => (
           <div key={r.h}>

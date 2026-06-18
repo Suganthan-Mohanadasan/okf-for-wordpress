@@ -135,7 +135,7 @@ export function Agent({
             {live.map((cap) => {
               const a = liveArtifact(cap.key, home, data.mcp_url)
               return (
-                <Box key={cap.key} style={{ borderLeft: "3px solid var(--bb-accent)", paddingLeft: 12 }}>
+                <Box key={cap.key} p="sm" style={{ background: "var(--bb-soft)", borderRadius: "var(--mantine-radius-sm)" }}>
                   <Group gap={6} mb={2}>
                     <ThemeIcon size={16} radius="xl" variant="light" color="green">
                       <Check size={11} strokeWidth={3} />

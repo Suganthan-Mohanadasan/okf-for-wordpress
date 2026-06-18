@@ -52,18 +52,12 @@ export function PageShell({
       <Box
         mb="lg"
         style={{
-          position: "relative",
-          overflow: "hidden",
           border: "1px solid var(--bb-border)",
           borderRadius: "var(--mantine-radius-md)",
           background: "var(--mantine-color-body)",
-          padding: "20px 24px 20px 26px",
+          padding: "20px 24px",
         }}
       >
-        <span
-          aria-hidden="true"
-          style={{ position: "absolute", insetBlock: 0, left: 0, width: 5, background: "var(--bb-accent)" }}
-        />
         <Group align="flex-start" wrap="nowrap" gap="md">
           <Logomark size={48} />
           <Box style={{ flex: 1, minWidth: 0 }}>

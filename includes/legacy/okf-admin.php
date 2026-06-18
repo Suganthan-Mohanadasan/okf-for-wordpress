@@ -420,9 +420,8 @@ function botsbrief_admin_css() {
 }
 .botsbrief *{box-sizing:border-box}
 .botsbrief-mono{font-family:'JetBrains Mono Variable','JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
-/* Header: matches the SPA PageShell (bordered, accent rail, flat). */
-.botsbrief-header{display:flex;align-items:flex-start;gap:16px;background:#fff;border:1px solid var(--bb-border);border-radius:var(--bb-rad);padding:20px 24px 20px 26px;margin:18px 0 22px;position:relative;overflow:hidden}
-.botsbrief-header::before{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;background:var(--bb-accent)}
+/* Header: matches the SPA PageShell (bordered card, no accent rail). */
+.botsbrief-header{display:flex;align-items:flex-start;gap:16px;background:#fff;border:1px solid var(--bb-border);border-radius:var(--bb-rad);padding:20px 24px;margin:18px 0 22px}
 .botsbrief-mark{width:48px;height:48px;flex:none}
 .botsbrief h1.botsbrief-title{font-size:30px;font-weight:800;letter-spacing:-.02em;margin:0;padding:0;line-height:1.08;color:var(--bb-ink)}
 .botsbrief-tag{color:var(--bb-muted);margin:6px 0 0;font-size:14px;line-height:1.5;max-width:64ch}
