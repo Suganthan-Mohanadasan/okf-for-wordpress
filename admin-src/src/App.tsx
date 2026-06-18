@@ -4,8 +4,9 @@ import { PageShell } from "@/components/brand/PageShell"
 import { BotActivity, type BotData } from "@/components/BotActivity"
 import { Dashboard } from "@/components/Dashboard"
 import { GradeOverview } from "@/components/GradeOverview"
-import { AgentPreview } from "@/components/AgentPreview"
+import { Agent, type AgentData } from "@/components/Agent"
 import { botsFixture } from "@/lib/fixture-bots"
+import { agentFixture } from "@/lib/fixture-agent"
 
 declare global {
   interface Window {
@@ -43,27 +44,44 @@ export function App() {
   const raw = cfg?.view ?? devView ?? "dashboard"
   const view: View = (VIEWS as string[]).includes(raw) ? (raw as View) : "dashboard"
 
-  // Only the bot monitor reads from the network now; it queries the database,
-  // so no self-fetch and no loopback. Per-page grading lives in the editor and
-  // a site scan (both later), so the grade views need no live fetch.
   const needBots = view === "dashboard" || view === "bots"
+  const needAgent = view === "agent"
 
   const [bots, setBots] = useState<BotData | null>(cfg ? null : botsFixture)
+  const [agent, setAgent] = useState<AgentData | null>(cfg ? null : agentFixture)
+  const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
-    if (!cfg || !needBots) return
-    fetch(`${cfg.rest}/bots?days=30`, { headers: { "X-WP-Nonce": cfg.nonce } })
-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
-      .then(setBots)
-      .catch((e) => setError(String(e?.message ?? e)))
+    if (!cfg) return
+    const headers = { "X-WP-Nonce": cfg.nonce }
+    const get = (url: string) =>
+      fetch(url, { headers }).then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
+    if (needBots) get(`${cfg.rest}/bots?days=30`).then(setBots).catch((e) => setError(String(e?.message ?? e)))
+    if (needAgent) get(`${cfg.rest}/agent`).then(setAgent).catch((e) => setError(String(e?.message ?? e)))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  function toggle(key: string, enabled: boolean) {
+    if (!cfg) {
+      setAgent((a) => (a ? { ...a, capabilities: a.capabilities.map((c) => (c.key === key ? { ...c, enabled } : c)) } : a))
+      return
+    }
+    setBusy(key)
+    fetch(`${cfg.rest}/agent`, {
+      method: "POST",
+      headers: { "X-WP-Nonce": cfg.nonce, "Content-Type": "application/json" },
+      body: JSON.stringify({ key, enabled }),
+    })
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
+      .then(setAgent)
+      .catch((e) => setError(String(e?.message ?? e)))
+      .finally(() => setBusy(null))
+  }
 
   const meta = META[view]
 
   function body() {
-    if (view === "agent") return <AgentPreview />
     if (view === "grade") return <GradeOverview />
     if (error)
       return (
@@ -71,7 +89,7 @@ export function App() {
           Could not load: {error}
         </Text>
       )
-    if (needBots && !bots)
+    if ((needBots && !bots) || (needAgent && !agent))
       return (
         <Group gap="xs">
           <Loader size="sm" />
@@ -80,6 +98,7 @@ export function App() {
           </Text>
         </Group>
       )
+    if (view === "agent") return <Agent data={agent!} onToggle={toggle} busy={busy} />
     if (view === "bots") return <BotActivity data={bots!} />
     return <Dashboard bots={bots!} />
   }
