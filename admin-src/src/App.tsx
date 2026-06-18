@@ -3,10 +3,11 @@ import { Group, Loader, Text } from "@mantine/core"
 import { PageShell } from "@/components/brand/PageShell"
 import { BotActivity, type BotData } from "@/components/BotActivity"
 import { Dashboard } from "@/components/Dashboard"
-import { GradeOverview } from "@/components/GradeOverview"
+import { GradeOverview, type ScanData } from "@/components/GradeOverview"
 import { Agent, type AgentData } from "@/components/Agent"
 import { botsFixture } from "@/lib/fixture-bots"
 import { agentFixture } from "@/lib/fixture-agent"
+import { scanFixture } from "@/lib/fixture-scan"
 
 declare global {
   interface Window {
@@ -46,19 +47,24 @@ export function App() {
 
   const needBots = view === "dashboard" || view === "bots"
   const needAgent = view === "agent"
+  const needScan = view === "dashboard" || view === "grade"
 
   const [bots, setBots] = useState<BotData | null>(cfg ? null : botsFixture)
   const [agent, setAgent] = useState<AgentData | null>(cfg ? null : agentFixture)
+  const [scan, setScan] = useState<ScanData | null>(cfg ? null : scanFixture)
+  const [scanning, setScanning] = useState<{ scanned: number; total: number } | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
+  const headers = cfg ? { "X-WP-Nonce": cfg.nonce } : undefined
+
   useEffect(() => {
     if (!cfg) return
-    const headers = { "X-WP-Nonce": cfg.nonce }
     const get = (url: string) =>
       fetch(url, { headers }).then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
     if (needBots) get(`${cfg.rest}/bots?days=30`).then(setBots).catch((e) => setError(String(e?.message ?? e)))
     if (needAgent) get(`${cfg.rest}/agent`).then(setAgent).catch((e) => setError(String(e?.message ?? e)))
+    if (needScan) get(`${cfg.rest}/scan-results`).then(setScan).catch((e) => setError(String(e?.message ?? e)))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
@@ -79,17 +85,42 @@ export function App() {
       .finally(() => setBusy(null))
   }
 
+  async function runScan() {
+    if (!cfg) return
+    setScanning({ scanned: 0, total: 0 })
+    try {
+      let offset = 0
+      let done = false
+      do {
+        const r = await fetch(`${cfg.rest}/scan`, {
+          method: "POST",
+          headers: { "X-WP-Nonce": cfg.nonce, "Content-Type": "application/json" },
+          body: JSON.stringify({ offset, size: 10 }),
+        }).then((res) => (res.ok ? res.json() : Promise.reject(new Error(`HTTP ${res.status}`))))
+        setScanning({ scanned: r.scanned, total: r.total })
+        offset = r.scanned
+        done = r.done || r.total === 0
+      } while (!done)
+      const res = await fetch(`${cfg.rest}/scan-results`, { headers }).then((r) => r.json())
+      setScan(res)
+    } catch (e: unknown) {
+      setError(String((e as Error)?.message ?? e))
+    } finally {
+      setScanning(null)
+    }
+  }
+
   const meta = META[view]
+  const loading = (needBots && !bots) || (needAgent && !agent) || (needScan && !scan)
 
   function body() {
-    if (view === "grade") return <GradeOverview />
     if (error)
       return (
         <Text size="sm" c="red">
           Could not load: {error}
         </Text>
       )
-    if ((needBots && !bots) || (needAgent && !agent))
+    if (loading)
       return (
         <Group gap="xs">
           <Loader size="sm" />
@@ -98,9 +129,10 @@ export function App() {
           </Text>
         </Group>
       )
+    if (view === "grade") return <GradeOverview scan={scan} onScan={runScan} scanning={scanning} />
     if (view === "agent") return <Agent data={agent!} onToggle={toggle} busy={busy} />
     if (view === "bots") return <BotActivity data={bots!} />
-    return <Dashboard bots={bots!} />
+    return <Dashboard bots={bots!} scan={scan} />
   }
 
   return (

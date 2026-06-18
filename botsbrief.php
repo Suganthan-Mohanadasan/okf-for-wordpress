@@ -49,6 +49,7 @@ require_once OKFWP_DIR . 'includes/class-bb-webmcp.php';
 require_once OKFWP_DIR . 'includes/class-bb-editor.php';
 require_once OKFWP_DIR . 'includes/class-bb-rest.php';
 require_once OKFWP_DIR . 'includes/class-bb-bot-monitor.php';
+require_once OKFWP_DIR . 'includes/class-bb-scan.php';
 if ( is_admin() ) {
 	require_once OKFWP_DIR . 'includes/class-bb-admin.php';
 }

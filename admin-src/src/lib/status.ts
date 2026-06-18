@@ -31,6 +31,15 @@ export function bandHex(score: number | null): string {
   return "#dc2626"
 }
 
+export function bandLetter(score: number | null): string {
+  if (score === null) return "?"
+  if (score >= 90) return "A"
+  if (score >= 75) return "B"
+  if (score >= 60) return "C"
+  if (score >= 40) return "D"
+  return "F"
+}
+
 export const GRADE_BLURB: Record<string, string> = {
   A: "Excellent. AI agents can read this cleanly.",
   B: "Good, with a few things worth fixing.",
