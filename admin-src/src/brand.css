@@ -94,8 +94,7 @@
   --bb-traffic-yellow: #febc2e;
   --bb-traffic-green: #28c840;
 
-  --bb-hero-wash: radial-gradient(1100px 360px at 78% -12%, #eef3fa, transparent);
-  --bb-band: linear-gradient(135deg, #2c5e9c, #244e84);
+  --bb-band: #2c5e9c;
 }
 
 /* Display headings: tight tracking. */
@@ -112,14 +111,14 @@
   box-shadow: var(--mantine-shadow-md);
 }
 
-/* The one bold gradient surface: the agent band and the score hero accent. */
+/* The agent band: a solid accent surface, no gradient. */
 :host .bb-band {
-  background: linear-gradient(135deg, #2c5e9c 0%, #244e84 100%);
+  background: #2c5e9c;
   color: #fff;
 }
 
-/* A soft blue wash for hero panels. */
+/* Hero panels: flat white (the wash gradient was an AI-template tell). */
 :host .bb-wash {
-  background: radial-gradient(900px 320px at 88% -30%, #eef3fa 0%, transparent 70%), #ffffff;
+  background: #ffffff;
 }
 

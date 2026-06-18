@@ -73,7 +73,7 @@ export function Dashboard({
         ) : (
           <Group justify="space-between" align="center" wrap="nowrap">
             <Group gap="md" wrap="nowrap">
-              <ThemeIcon size={48} radius="md" variant="gradient" gradient={{ from: "brand.4", to: "brand.7", deg: 135 }}>
+              <ThemeIcon size={48} radius="md" variant="light" color="brand">
                 <Gauge size={24} strokeWidth={2} />
               </ThemeIcon>
               <div>
@@ -102,7 +102,7 @@ export function Dashboard({
       <Card shadow="sm" p="lg">
         <Group justify="space-between" align="center" mb="md" wrap="nowrap">
           <Group gap="xs">
-            <ThemeIcon size={32} radius="md" variant="gradient" gradient={{ from: "brand.4", to: "brand.7", deg: 135 }}>
+            <ThemeIcon size={32} radius="md" variant="light" color="brand">
               <Plug size={17} strokeWidth={2} />
             </ThemeIcon>
             <Text fw={700} style={{ color: "var(--bb-ink)" }}>
@@ -137,8 +137,7 @@ export function Dashboard({
         <Button
           component="a"
           href={agentUrl}
-          variant={enabledCount > 0 ? "light" : "gradient"}
-          gradient={{ from: "brand.5", to: "brand.7", deg: 135 }}
+          variant={enabledCount > 0 ? "light" : "filled"}
           rightSection={<ArrowRight size={15} />}
           radius="sm"
         >

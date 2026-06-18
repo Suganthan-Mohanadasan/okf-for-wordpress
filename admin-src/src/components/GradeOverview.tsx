@@ -47,7 +47,7 @@ export function GradeOverview({
             Run a scan to grade every published page and surface what needs work, worst first. Each post is also graded
             live in the editor as you write it, the way Yoast shows its score.
           </Text>
-          <Button variant="gradient" gradient={{ from: "brand.5", to: "brand.7", deg: 135 }} radius="sm" onClick={onScan}>
+          <Button variant="filled" radius="sm" onClick={onScan}>
             Run site scan
           </Button>
         </Stack>

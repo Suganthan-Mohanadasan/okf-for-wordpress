@@ -43,7 +43,7 @@ export function StatCard({
             </Text>
           )}
         </div>
-        <ThemeIcon size={44} radius="md" variant="gradient" gradient={{ from: "brand.4", to: "brand.7", deg: 135 }}>
+        <ThemeIcon size={44} radius="md" variant="light" color="brand">
           <Icon size={21} strokeWidth={2} />
         </ThemeIcon>
       </Group>
