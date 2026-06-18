@@ -177,8 +177,8 @@ function botsbrief_audit_body( $audit ) {
 	$opps_csv    = esc_url( add_query_arg( array( 'action' => 'botsbrief_audit_export', 'report' => 'opportunities', '_wpnonce' => wp_create_nonce( 'botsbrief_audit_export' ) ), admin_url( 'admin-post.php' ) ) );
 
 	$h  = '<div class="botsbrief-card">';
-	$h .= '<h2>Your content as a graph' . botsbrief_help( 'Each published item is a concept (an entity), and a link from one to another is a relationship. AI systems use this graph of entities and relationships to understand what your site is about and how authoritative it is on a topic.' ) . '</h2>';
-	$h .= '<p class="botsbrief-note">Every published item becomes a concept, and the links between them become relationships. AI search builds its understanding of your site from exactly this graph, so the stronger and better connected it is, the more topical authority you earn. Counts links inside your content only, not menus, widgets, or related-post blocks. ' . (int) $audit['concepts'] . ' concepts, ' . (int) $audit['edges'] . ' connections.</p>';
+	$h .= '<h2>Overview' . botsbrief_help( 'Each published page is a node, and an internal link between pages is an edge. This is your site\'s internal link structure, not a semantic knowledge graph; it shows which pages are well connected and which are stranded.' ) . '</h2>';
+	$h .= '<p class="botsbrief-note">Each published page is a node and each internal link an edge. Well connected pages are easier for readers and crawlers (AI included) to reach and relate; stranded pages get missed. Counts links inside your content only, not menus, widgets, or related-post blocks. ' . (int) $audit['concepts'] . ' pages, ' . (int) $audit['edges'] . ' internal links.</p>';
 	$h .= '<div class="botsbrief-stats">';
 	$h .= '<div class="botsbrief-stat" title="Pages with no internal link pointing to them"><div class="n botsbrief-mono">' . count( $audit['orphans'] ) . '</div><div class="l">Orphans</div></div>';
 	$h .= '<div class="botsbrief-stat" title="Average internal links per page across the site"><div class="n botsbrief-mono">' . esc_html( (string) $avg ) . '</div><div class="l">Avg links per page</div></div>';
@@ -209,16 +209,16 @@ function botsbrief_audit_body( $audit ) {
 	$weakest = array_slice( $rows, 0, 10 );
 	$hubs    = array_slice( array_reverse( $rows ), 0, 5 );
 
-	$h .= '<div class="botsbrief-card"><h2>Entity authority' . botsbrief_help( 'How strongly your own site points to each concept, scored with the same method as Google PageRank but using only your internal links. The concepts you link to most are the entities AI is most likely to treat as central to your site.' ) . '</h2>';
-	$h .= '<p class="botsbrief-note">Low scores are concepts your site barely links to, so AI sees them as peripheral; add more links pointing in. High scores are your hubs, the entities you are most authoritative on. The score weighs who links to a concept, not just how many.</p>';
+	$h .= '<div class="botsbrief-card"><h2>Internal authority' . botsbrief_help( 'How strongly your own site points to each page, scored with PageRank over your internal links only. Higher means your own linking treats it as more important.' ) . '</h2>';
+	$h .= '<p class="botsbrief-note">Low scores are pages your site barely links to, so they need more links pointing in. High scores are your hubs, where most of your internal links lead. The score weighs who links to a page, not just how many.</p>';
 	$h .= '<h3 class="botsbrief-h3">Weakest, link to these</h3>';
 	$h .= botsbrief_audit_metric_table( $weakest );
 	$h .= '<h3 class="botsbrief-h3">Hubs</h3>';
 	$h .= botsbrief_audit_metric_table( $hubs );
 	$h .= '</div>';
 
-	$h .= '<div class="botsbrief-card"><h2>Missing connections' . botsbrief_help( 'Two concepts that cover the same topic (they share a tag or category) but do not link to each other yet. Connecting related entities makes the relationship explicit for AI, instead of leaving it to be inferred.' ) . '</h2>';
-	$h .= '<p class="botsbrief-note">Pairs of related concepts that share a tag or category but are not linked yet. These are the quickest connections to add, and each one makes a relationship explicit that AI would otherwise have to guess.</p>';
+	$h .= '<div class="botsbrief-card"><h2>Link opportunities' . botsbrief_help( 'Two pages that cover the same topic (they share a tag or category) but do not link to each other yet. Adding a link between them helps readers and crawlers find related content.' ) . '</h2>';
+	$h .= '<p class="botsbrief-note">Pairs of pages that share a tag or category but are not linked yet. The quickest internal links to add.</p>';
 	if ( empty( $audit['opps'] ) ) {
 		$h .= '<p class="botsbrief-note">None found. Either everything related is already linked, or your posts need tags and categories for this to work.</p>';
 	} else {
@@ -255,7 +255,10 @@ function botsbrief_render_audit_page() {
 
 	echo '<div class="wrap botsbrief">';
 	// Admin CSS is enqueued by BotsBrief_Admin::assets (admin_enqueue_scripts).
-	echo botsbrief_admin_header( 'Knowledge Graph', 'AI search understands a site through its entities and how they connect. This maps your content as a graph of concepts and shows where to strengthen the links that build topical authority.' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- trusted internal markup
+	echo botsbrief_admin_header( 'Link Graph', 'Your content as a graph of internal links, with the orphans and weak spots that make pages hard to reach.' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- trusted internal markup
+	if ( is_array( $store ) && ! empty( $store['graph']['nodes'] ) ) {
+		echo botsbrief_admin_graph( $store['graph'] ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- trusted internal markup (escaped within)
+	}
 	echo botsbrief_audit_body( $audit ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- built with esc_html/esc_url/intval internally
 	botsbrief_admin_footer();
 	echo '</div>';

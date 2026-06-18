@@ -56,24 +56,24 @@ function botsbrief_graph_build( $graph ) {
 	$shown = count( $payload['nodes'] );
 	$links = count( $payload['edges'] );
 	if ( $truncated ) {
-		$note = 'Showing the ' . (int) $shown . ' most connected of ' . (int) $total . ' concepts. The full set is always in your bundle.';
+		$note = 'Showing the ' . (int) $shown . ' most connected of ' . (int) $total . ' pages. The full set is always in your bundle.';
 	} else {
 		$linktext = $links > 0 ? ( (int) $links . ' internal ' . ( 1 === $links ? 'link' : 'links' ) ) : 'no internal links yet';
-		$note     = (int) $shown . ' concepts and ' . $linktext . '.';
+		$note     = (int) $shown . ' pages and ' . $linktext . '.';
 	}
 	$note .= ' Drag a node, scroll to zoom, drag the background to pan, click a node to open the page.';
 
 	return array( 'payload' => $payload, 'note' => $note );
 }
 
-/** The knowledge graph card markup. The data payload and viz script are
- * enqueued by BotsBrief_Admin::assets on the Tools page, so this prints no inline scripts. */
+/** The internal-link graph card markup. The data payload and viz script are
+ * enqueued by BotsBrief_Admin::assets on the Link Graph page, so this prints no inline scripts. */
 function botsbrief_admin_graph( $graph ) {
 	$built = botsbrief_graph_build( $graph );
 	$note  = $built['note'];
 
 	$html  = '<div class="botsbrief-card botsbrief-graph-card">';
-	$html .= '<div class="botsbrief-graph-head"><h2>Your knowledge graph</h2><div class="botsbrief-graph-actions">';
+	$html .= '<div class="botsbrief-graph-head"><h2>Your link graph</h2><div class="botsbrief-graph-actions">';
 	$html .= '<div class="botsbrief-graph-tools" id="botsbrief-graph-tools">';
 	$html .= '<button type="button" class="button" id="botsbrief-zout" title="Zoom out" aria-label="Zoom out">&minus;</button>';
 	$html .= '<button type="button" class="button" id="botsbrief-zin" title="Zoom in" aria-label="Zoom in">+</button>';
@@ -83,7 +83,7 @@ function botsbrief_admin_graph( $graph ) {
 	$html .= '</div></div>';
 	$html .= '<p class="botsbrief-note">' . esc_html( $note ) . '</p>';
 	$html .= '<div id="botsbrief-graph-wrap">';
-	$html .= '<svg id="botsbrief-graph" class="botsbrief-graph" role="img" aria-label="Knowledge graph of your content"></svg>';
+	$html .= '<svg id="botsbrief-graph" class="botsbrief-graph" role="img" aria-label="Internal link graph of your content"></svg>';
 	$html .= '<div class="botsbrief-legend">';
 	$html .= '<span><i class="botsbrief-dot" style="background:#5291d7"></i> Post</span>';
 	$html .= '<span><i class="botsbrief-dot" style="background:#8ab4e8"></i> Page</span>';

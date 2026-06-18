@@ -295,10 +295,8 @@ function botsbrief_render_okf_bundle_tab() {
 	$index_url = esc_url( $home . 'okf/' );
 	$fallback  = esc_url( add_query_arg( 'okf', 'index.md', $home ) );
 
-	// Knowledge graph (rides with the bundle it visualises).
-	if ( is_array( $store ) && ! empty( $store['graph']['nodes'] ) ) {
-		echo botsbrief_admin_graph( $store['graph'] ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- trusted internal markup (escaped within)
-	}
+	// The internal-link graph visual now lives on the Link Graph page, alongside
+	// the link analysis it belongs with.
 
 	echo '<div class="botsbrief-cols"><div class="botsbrief-main">';
 

@@ -35,7 +35,7 @@ class BotsBrief_Admin {
 	public static function legacy_pages() {
 		return array(
 			'botsbrief-experimental' => array( 'title' => 'BotsBrief Experimental', 'menu' => 'Experimental', 'cb' => 'botsbrief_render_experimental_page' ),
-			'botsbrief-link-audit'   => array( 'title' => 'BotsBrief Knowledge Graph', 'menu' => 'Knowledge Graph', 'cb' => 'botsbrief_render_audit_page' ),
+			'botsbrief-link-audit'   => array( 'title' => 'BotsBrief Link Graph', 'menu' => 'Link Graph', 'cb' => 'botsbrief_render_audit_page' ),
 			'botsbrief-settings'     => array( 'title' => 'BotsBrief Settings', 'menu' => 'Settings', 'cb' => 'botsbrief_render_settings_page' ),
 		);
 	}
@@ -87,12 +87,12 @@ class BotsBrief_Admin {
 			self::enqueue_spa( $spa[ $slug ]['view'] );
 			return;
 		}
-		// Legacy page: the v1.3 admin CSS, plus the graph script on the Tools page.
+		// Legacy page: the v1.3 admin CSS, plus the graph script on the Link Graph page.
 		wp_register_style( 'botsbrief-admin', false, array(), BOTSBRIEF_VERSION );
 		wp_enqueue_style( 'botsbrief-admin' );
 		wp_add_inline_style( 'botsbrief-admin', botsbrief_admin_css() );
 
-		if ( 'botsbrief-experimental' === $slug ) {
+		if ( 'botsbrief-link-audit' === $slug ) {
 			$store = get_option( 'botsbrief_bundle' );
 			$graph = ( is_array( $store ) && isset( $store['graph'] ) ) ? $store['graph'] : array( 'nodes' => array(), 'edges' => array() );
 			$built = botsbrief_graph_build( $graph );
