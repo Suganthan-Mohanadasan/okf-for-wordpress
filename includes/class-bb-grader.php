@@ -103,7 +103,7 @@ class BB_Grader {
 			'author_visible'         => 'Author is visible',
 			'dates_visible'          => 'Published or updated date is visible',
 			'html_lang'              => 'Declares the page language',
-			'answer_first_150'       => 'Answer in the first 150 words',
+			'answer_first_150'       => 'A direct answer in the opening 150 words',
 			'clean_lead'             => 'Lead is free of structural noise',
 			'modular_headers'        => 'Subheadings followed by a direct answer',
 			'front_loaded'           => 'Key content is front-loaded',
