@@ -52,10 +52,15 @@ class BB_Scan {
 		);
 	}
 
-	/** Published, gradable post IDs (the configured post types). */
+	/** The post types the grade scans (its own setting, separate from the OKF bundle). */
+	public static function grade_post_types() {
+		$s = okfwp_get_settings();
+		return ! empty( $s['grade_post_types'] ) ? (array) $s['grade_post_types'] : array( 'post', 'page' );
+	}
+
+	/** Published, gradable post IDs (the configured grade post types). */
 	public static function gradable_ids() {
-		$s     = okfwp_get_settings();
-		$types = ! empty( $s['post_types'] ) ? (array) $s['post_types'] : array( 'post', 'page' );
+		$types = self::grade_post_types();
 		$q     = new WP_Query(
 			array(
 				'post_type'      => $types,
@@ -125,7 +130,7 @@ class BB_Scan {
 	public static function results( $limit = 200 ) {
 		$q   = new WP_Query(
 			array(
-				'post_type'      => array( 'post', 'page' ),
+				'post_type'      => self::grade_post_types(),
 				'post_status'    => 'publish',
 				'posts_per_page' => $limit,
 				'meta_key'       => self::META_SCORE, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key

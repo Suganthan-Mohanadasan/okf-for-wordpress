@@ -32,6 +32,10 @@ function okfwp_default_settings() {
 		'enable_markdown' => 0,
 		'enable_mcp'      => 0,
 		'enable_webmcp'   => 0,
+		// Grade. Kept separate from the OKF bundle's post_types: grading is the
+		// core product, the bundle an experimental feature, so they decouple.
+		'grade_post_types' => array( 'post', 'page' ),
+		'grade_ua'         => 'gptbot',
 	);
 }
 
@@ -52,6 +56,19 @@ function okfwp_valid_post_types( $wanted ) {
 	return ! empty( $valid ) ? $valid : array( 'post', 'page' );
 }
 
+/** A known fetching-bot slug, or 'gptbot' if the value is not one we can simulate. */
+function okfwp_valid_bot_slug( $slug ) {
+	$slug = sanitize_key( $slug );
+	return isset( botsbrief_fetching_bots()[ $slug ] ) ? $slug : 'gptbot';
+}
+
+/** The full User-Agent string the grade self-fetch should send (configured bot, GPTBot fallback). */
+function okfwp_grade_ua() {
+	$s  = okfwp_get_settings();
+	$ua = botsbrief_bot_ua( isset( $s['grade_ua'] ) ? $s['grade_ua'] : 'gptbot' );
+	return '' !== $ua ? $ua : BB_Fetcher::DEFAULT_UA;
+}
+
 /** Is a post marked noindex by Rank Math or Yoast? */
 function okfwp_is_noindex( $p ) {
 	$rm = get_post_meta( $p->ID, 'rank_math_robots', true );
@@ -61,9 +78,36 @@ function okfwp_is_noindex( $p ) {
 	return '1' === (string) get_post_meta( $p->ID, '_yoast_wpseo_meta-robots-noindex', true );
 }
 
-/** Render the settings page. */
+/**
+ * Render the Settings page: a tabbed shell. Grading (the core product: which
+ * post types to grade and the crawler to simulate) is the default tab; the OKF
+ * bundle configuration is the second. Each tab saves independently, merging over
+ * the stored settings so the other tab's keys and the agent toggles survive.
+ */
 function okfwp_render_settings_page() {
+	$tabs  = array( 'grade' => 'Grading', 'okf' => 'OKF Bundle' );
 	$saved = false;
+	$tab   = null;
+
+	// Grade settings save (post types to grade + the crawler UA to simulate).
+	if ( isset( $_POST['okfwp_save_grade_settings'] ) && check_admin_referer( 'okfwp_grade_settings' ) ) {
+		$gpt = ( isset( $_POST['grade_post_types'] ) && is_array( $_POST['grade_post_types'] ) ) ? array_map( 'sanitize_key', wp_unslash( $_POST['grade_post_types'] ) ) : array();
+		$ua  = isset( $_POST['grade_ua'] ) ? sanitize_key( wp_unslash( $_POST['grade_ua'] ) ) : 'gptbot';
+		update_option(
+			'okfwp_settings',
+			array_merge(
+				okfwp_get_settings(),
+				array(
+					'grade_post_types' => okfwp_valid_post_types( $gpt ),
+					'grade_ua'         => okfwp_valid_bot_slug( $ua ),
+				)
+			)
+		);
+		$saved = true;
+		$tab   = 'grade';
+	}
+
+	// OKF bundle settings save.
 	if ( isset( $_POST['okfwp_save_settings'] ) && check_admin_referer( 'okfwp_settings' ) ) {
 		$pt  = ( isset( $_POST['post_types'] ) && is_array( $_POST['post_types'] ) ) ? array_map( 'sanitize_key', wp_unslash( $_POST['post_types'] ) ) : array();
 		$ids = array();
@@ -82,24 +126,74 @@ function okfwp_render_settings_page() {
 			'bundle_desc'  => sanitize_text_field( wp_unslash( isset( $_POST['bundle_desc'] ) ? $_POST['bundle_desc'] : '' ) ),
 			'graph_cap'    => max( 10, min( 1000, isset( $_POST['graph_cap'] ) ? absint( wp_unslash( $_POST['graph_cap'] ) ) : 150 ) ),
 		);
-		// Merge over current settings so the agent toggles (saved from the Agent
-		// page) are not wiped when the OKF form is saved.
+		// Merge over current settings so the grade settings and the agent toggles
+		// (saved elsewhere) are not wiped when the OKF form is saved.
 		update_option( 'okfwp_settings', array_merge( okfwp_get_settings(), $settings ) );
 		okfwp_store_bundle();
 		$saved = true;
+		$tab   = 'okf';
 	}
 
-	$s    = okfwp_get_settings();
-	$site = wp_parse_url( home_url(), PHP_URL_HOST );
+	if ( null === $tab ) {
+		$tab = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : 'grade'; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+	}
+	if ( ! isset( $tabs[ $tab ] ) ) {
+		$tab = 'grade';
+	}
+
+	$s = okfwp_get_settings();
 
 	echo '<div class="wrap okfwp">';
 	// Admin CSS is enqueued by BB_Admin::assets (admin_enqueue_scripts).
-	echo okfwp_admin_header( 'Settings', 'Configure BotsBrief. More sections arrive with the grade, activity, and agent features.' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- trusted internal markup
-	echo okfwp_admin_tabs( 'okf-settings', array( 'okf' => 'OKF Bundle' ), 'okf' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped internally
+	echo okfwp_admin_header( 'Settings', 'Configure BotsBrief: what gets graded, the crawler it simulates, and the OKF bundle.' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- trusted internal markup
+	echo okfwp_admin_tabs( 'okf-settings', $tabs, $tab ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped internally
 
 	if ( $saved ) {
-		echo '<div class="notice notice-success is-dismissible"><p>Settings saved and bundle regenerated.</p></div>';
+		$msg = ( 'okf' === $tab ) ? 'Settings saved and bundle regenerated.' : 'Grading settings saved.';
+		echo '<div class="notice notice-success is-dismissible"><p>' . esc_html( $msg ) . '</p></div>';
 	}
+
+	if ( 'okf' === $tab ) {
+		okfwp_render_okf_settings_form( $s );
+	} else {
+		okfwp_render_grade_settings_form( $s );
+	}
+
+	echo '</div>'; // .wrap
+}
+
+/** The Grading tab: which published post types BotsBrief grades, and the crawler it simulates. */
+function okfwp_render_grade_settings_form( $s ) {
+	echo '<form method="post"><div class="okfwp-card" style="max-width:760px">';
+	wp_nonce_field( 'okfwp_grade_settings' );
+
+	// Post types to grade (separate from the OKF bundle's content list).
+	echo '<div class="okfwp-field"><span class="head">Post types to grade</span><div class="okfwp-checks">';
+	$types    = get_post_types( array( 'public' => true ), 'objects' );
+	unset( $types['attachment'] );
+	$selected = ! empty( $s['grade_post_types'] ) ? (array) $s['grade_post_types'] : array( 'post', 'page' );
+	foreach ( $types as $key => $obj ) {
+		echo '<label><input type="checkbox" name="grade_post_types[]" value="' . esc_attr( $key ) . '"' . checked( in_array( $key, $selected, true ), true, false ) . '> ' . esc_html( $obj->labels->name ) . ' <code>' . esc_html( $key ) . '</code></label>';
+	}
+	echo '</div><p class="desc">Which published post types the AI readiness scan grades. Separate from the OKF bundle, so you can grade more (or less) than you bundle.</p></div>';
+
+	// Crawler to simulate on the self-fetch.
+	echo '<div class="okfwp-field"><label class="head" for="okfwp-grade-ua">Crawler to simulate</label>';
+	echo '<select id="okfwp-grade-ua" name="grade_ua">';
+	$current = okfwp_valid_bot_slug( isset( $s['grade_ua'] ) ? $s['grade_ua'] : 'gptbot' );
+	foreach ( botsbrief_fetching_bots() as $slug => $label ) {
+		echo '<option value="' . esc_attr( $slug ) . '"' . selected( $current, $slug, false ) . '>' . esc_html( $label ) . '</option>';
+	}
+	echo '</select>';
+	echo '<p class="desc">When BotsBrief fetches a page to grade it, this is the AI crawler it pretends to be. Some sites block specific bots, so switch this to see your pages as each one sees them. The robots.txt check always tests every known crawler regardless.</p></div>';
+
+	echo '<p><button class="button button-primary" name="okfwp_save_grade_settings" value="1">Save grading settings</button></p>';
+	echo '</div></form>';
+}
+
+/** The OKF Bundle tab: the bundle configuration (post types, exclusions, title, graph). */
+function okfwp_render_okf_settings_form( $s ) {
+	$site = wp_parse_url( home_url(), PHP_URL_HOST );
 
 	echo '<form method="post"><div class="okfwp-card" style="max-width:760px">';
 	wp_nonce_field( 'okfwp_settings' );
@@ -142,7 +236,7 @@ function okfwp_render_settings_page() {
 	echo '<p class="desc">How many concepts the dashboard graph draws at once, most connected first. The full set is always in the bundle.</p></div>';
 
 	echo '<p><button class="button button-primary" name="okfwp_save_settings" value="1">Save settings</button></p>';
-	echo '</div></form></div>';
+	echo '</div></form>';
 }
 
 /** A WordPress nav-tab bar for a tabbed admin page. Returns escaped HTML. */

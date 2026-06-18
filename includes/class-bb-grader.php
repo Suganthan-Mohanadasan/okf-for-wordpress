@@ -118,7 +118,8 @@ class BB_Grader {
 	 * @return array
 	 */
 	public function grade_url( $url ) {
-		$resp = BB_Fetcher::fetch( $url );
+		// Fetch as the crawler the owner chose to simulate (Settings → Grading).
+		$resp = BB_Fetcher::fetch( $url, okfwp_grade_ua() );
 		if ( is_wp_error( $resp ) ) {
 			return array(
 				'url'     => $url,
