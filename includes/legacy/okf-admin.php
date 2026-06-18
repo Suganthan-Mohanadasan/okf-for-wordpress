@@ -391,7 +391,7 @@ function okfwp_render_okf_bundle_tab() {
 /** The branded page header (mark, title, subtitle, version). */
 function okfwp_admin_header( $title, $subtitle = '' ) {
 	$mark = '<svg class="okfwp-mark" viewBox="0 0 52 52" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">'
-		. '<rect width="52" height="52" rx="12" fill="#eef3fa"/>'
+		. '<rect width="52" height="52" rx="13" fill="#eef3fa"/>'
 		. '<path d="M16 18 L26 26 M37 15 L26 26 M26 26 L19 37 M26 26 L35 36" stroke="#2c5e9c" stroke-width="2.2" stroke-linecap="round"/>'
 		. '<circle cx="16" cy="18" r="4.2" fill="#2c5e9c"/>'
 		. '<circle cx="37" cy="15" r="4.2" fill="#5291d7"/>'
@@ -412,71 +412,110 @@ function okfwp_admin_header( $title, $subtitle = '' ) {
 /** Scoped admin styling, in the site accent. Enqueued via wp_add_inline_style. */
 function okfwp_admin_css() {
 	return <<<'CSS'
-.okfwp{max-width:1140px}
+.okfwp{
+  --bb-ink:#0f1115;--bb-ink-soft:#1b2230;--bb-muted:#5b6573;--bb-muted-2:#8b95a3;
+  --bb-accent:#2c5e9c;--bb-accent-2:#5291d7;--bb-accent-strong:#244e84;
+  --bb-soft:#f5f8fc;--bb-soft-2:#eef3fa;--bb-border:#e2e8f1;--bb-border-strong:#d4dceb;
+  --bb-rad:13px;--bb-rad-sm:9px;
+  --bb-shadow:0 1px 2px rgba(15,17,21,.04),0 6px 16px -8px rgba(24,36,44,.16);
+  --bb-term-bg:#0f1115;--bb-term-text:#cfd6e4;--bb-term-line:#232a36;
+  max-width:960px;color:var(--bb-ink);
+  font-family:'Inter Variable',system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;
+}
 .okfwp *{box-sizing:border-box}
-.okfwp-mono{font-family:ui-monospace,"JetBrains Mono","SF Mono",Menlo,Consolas,monospace}
-.okfwp-header{display:flex;align-items:flex-start;gap:16px;background:#fff;border:1px solid #dcdcde;border-radius:12px;padding:20px 22px;margin:18px 0 22px;position:relative;overflow:hidden}
-.okfwp-header::before{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;background:#2c5e9c}
-.okfwp-mark{width:52px;height:52px;flex:none}
-.okfwp-kicker{font-size:12px;color:#2c5e9c;letter-spacing:.04em;margin:0 0 3px}
-.okfwp h1.okfwp-title{font-size:23px;font-weight:700;margin:0;padding:0;line-height:1.1}
-.okfwp-tag{color:#646970;margin:6px 0 0;font-size:13px;max-width:64ch}
-.okfwp-ver{margin-left:auto;background:#eef3fa;color:#2c5e9c;border:1px solid #cfe0f3;border-radius:999px;padding:3px 11px;font-size:12px;font-weight:700}
+.okfwp-mono{font-family:'JetBrains Mono Variable','JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+/* Header: matches the SPA PageShell (bordered, accent rail, flat). */
+.okfwp-header{display:flex;align-items:flex-start;gap:16px;background:#fff;border:1px solid var(--bb-border);border-radius:var(--bb-rad);padding:20px 24px 20px 26px;margin:18px 0 22px;position:relative;overflow:hidden}
+.okfwp-header::before{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;background:var(--bb-accent)}
+.okfwp-mark{width:48px;height:48px;flex:none}
+.okfwp h1.okfwp-title{font-size:30px;font-weight:800;letter-spacing:-.02em;margin:0;padding:0;line-height:1.08;color:var(--bb-ink)}
+.okfwp-tag{color:var(--bb-muted);margin:6px 0 0;font-size:14px;line-height:1.5;max-width:64ch}
+.okfwp-ver{margin-left:auto;background:rgba(44,94,156,.10);color:var(--bb-accent);border:0;border-radius:999px;padding:4px 12px;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.02em}
+/* Tabs: modern underline in the brand accent (no Mantine tabs to clone). */
+.okfwp .okfwp-tabs{border-bottom:1px solid var(--bb-border);margin:0 0 22px;padding:0;display:flex;gap:4px}
+.okfwp .okfwp-tabs .nav-tab{background:none;border:0;border-bottom:2px solid transparent;border-radius:8px 8px 0 0;margin:0 0 -1px;padding:9px 14px;font-size:14px;font-weight:600;color:var(--bb-muted);box-shadow:none;line-height:1.4}
+.okfwp .okfwp-tabs .nav-tab:hover{background:var(--bb-soft);color:var(--bb-ink)}
+.okfwp .okfwp-tabs .nav-tab:focus{box-shadow:none;outline:2px solid var(--bb-accent-2);outline-offset:1px}
+.okfwp .okfwp-tabs .nav-tab-active,.okfwp .okfwp-tabs .nav-tab-active:hover{background:none;color:var(--bb-accent);border-bottom-color:var(--bb-accent)}
+/* Layout. */
 .okfwp-cols{display:flex;gap:22px;align-items:flex-start;flex-wrap:wrap}
-.okfwp-main{flex:1 1 560px;min-width:0}
+.okfwp-main{flex:1 1 540px;min-width:0}
 .okfwp-side{flex:0 0 290px}
-.okfwp-card{background:#fff;border:1px solid #dcdcde;border-radius:12px;padding:20px 22px;margin:0 0 18px}
+/* Cards: Mantine Card shadow="sm". */
+.okfwp-card{background:#fff;border:1px solid var(--bb-border);border-radius:var(--bb-rad);box-shadow:var(--bb-shadow);padding:20px 22px;margin:0 0 18px}
 .okfwp-card>h2:first-child{margin-top:0}
-.okfwp-eyebrow{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#8c8f94;margin:0 0 12px;font-weight:700}
+.okfwp-card h2{font-size:18px;font-weight:800;letter-spacing:-.01em;color:var(--bb-ink);margin:0 0 10px}
+.okfwp-eyebrow{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--bb-muted-2);margin:0 0 12px;font-weight:700}
+/* Stat tiles. */
 .okfwp-stats{display:flex;gap:10px;flex-wrap:wrap;margin:16px 0 4px}
-.okfwp-stat{flex:1 1 0;min-width:96px;background:#f6f7f7;border:1px solid #e0e0e2;border-radius:9px;padding:13px 15px}
-.okfwp-stat .n{font-size:25px;font-weight:700;color:#2c5e9c;line-height:1}
-.okfwp-stat .l{font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:#646970;margin-top:7px}
-.okfwp-url{display:block;background:#f6f7f7;border:1px solid #e0e0e2;border-radius:7px;padding:9px 11px;margin:7px 0;word-break:break-all}
-.okfwp-file{display:inline-block;background:#2c5e9c;color:#fff;border-radius:7px 7px 0 0;padding:5px 12px;font-size:12px;font-weight:600}
-.okfwp-pre{background:#1e2127;color:#e6e6e6;border-radius:0 9px 9px 9px;padding:15px;overflow:auto;max-height:340px;white-space:pre-wrap;margin:0 0 18px;font-size:12.5px;line-height:1.55}
-.okfwp-note{color:#646970;font-size:13px}
+.okfwp-stat{flex:1 1 0;min-width:96px;background:var(--bb-soft);border:1px solid var(--bb-border);border-radius:var(--bb-rad-sm);padding:14px 16px}
+.okfwp-stat .n{font-size:26px;font-weight:800;color:var(--bb-accent);line-height:1}
+.okfwp-stat .l{font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:var(--bb-muted);margin-top:7px}
+/* Served URLs + bundle preview (terminal palette, matches the SPA Terminal). */
+.okfwp-url{display:block;background:var(--bb-soft);border:1px solid var(--bb-border);border-radius:8px;padding:9px 11px;margin:7px 0;word-break:break-all;color:var(--bb-accent-strong)}
+.okfwp-file{display:inline-block;background:var(--bb-accent);color:#fff;border-radius:8px 8px 0 0;padding:5px 12px;font-size:12px;font-weight:600}
+.okfwp-pre{background:var(--bb-term-bg);color:var(--bb-term-text);border-radius:0 var(--bb-rad-sm) var(--bb-rad-sm) var(--bb-rad-sm);padding:15px;overflow:auto;max-height:340px;white-space:pre-wrap;margin:0 0 18px;font-size:12.5px;line-height:1.6}
+/* Notes, links, dev card. */
+.okfwp-note{color:var(--bb-muted);font-size:13px;line-height:1.55}
 .okfwp-links{list-style:none;margin:0;padding:0}
 .okfwp-links li{margin:0 0 13px}
 .okfwp-links li:last-child{margin-bottom:0}
-.okfwp-links a{text-decoration:none;font-weight:600}
-.okfwp-links small{display:block;font-size:12px;color:#646970;font-weight:400;margin-top:1px}
-.okfwp-dev .name{font-size:15px;font-weight:700;margin:0 0 5px}
-.okfwp-dev .bio{color:#50575e;font-size:13px;margin:0 0 14px;line-height:1.5}
-.okfwp-foot{color:#8c8f94;font-size:12px;margin:6px 2px 0}
+.okfwp-links a{text-decoration:none;font-weight:600;color:var(--bb-accent)}
+.okfwp-links small{display:block;font-size:12px;color:var(--bb-muted);font-weight:400;margin-top:1px}
+.okfwp-dev .name{font-size:15px;font-weight:700;margin:0 0 5px;color:var(--bb-ink)}
+.okfwp-dev .bio{color:var(--bb-muted);font-size:13px;margin:0 0 14px;line-height:1.5}
+.okfwp-foot{color:var(--bb-muted-2);font-size:12px;margin:6px 2px 0}
+/* Buttons: scoped overrides of the wp-admin button classes. */
+.okfwp .button{display:inline-block;background:#fff;border:1px solid var(--bb-border-strong);color:var(--bb-ink);border-radius:var(--bb-rad-sm);padding:5px 15px;height:auto;line-height:1.7;font-weight:600;text-decoration:none;box-shadow:none;transition:background .15s,border-color .15s,box-shadow .15s}
+.okfwp .button:hover{background:var(--bb-soft-2);border-color:var(--bb-accent-2);color:var(--bb-ink)}
+.okfwp .button:focus{box-shadow:0 0 0 3px rgba(44,94,156,.18);border-color:var(--bb-accent)}
+.okfwp .button-primary,.okfwp .button.button-primary{background:var(--bb-accent);border-color:transparent;color:#fff}
+.okfwp .button-primary:hover,.okfwp .button.button-primary:hover{background:var(--bb-accent-strong);border-color:transparent;color:#fff}
+.okfwp .button-hero{padding:9px 22px;font-size:14px}
+/* Forms: match Mantine inputs. */
+.okfwp-field{margin:0 0 22px}
+.okfwp-field .head{display:block;font-weight:700;font-size:14px;margin:0 0 7px;color:var(--bb-ink)}
+.okfwp-field .desc{color:var(--bb-muted);font-size:12.5px;line-height:1.5;margin:6px 0 0}
+.okfwp .okfwp-field input[type=text],.okfwp .okfwp-field input[type=number],.okfwp .okfwp-field textarea,.okfwp .okfwp-field select{border:1px solid var(--bb-border);border-radius:var(--bb-rad-sm);padding:7px 11px;background:#fff;color:var(--bb-ink);box-shadow:none;font-size:14px;line-height:1.5}
+.okfwp .okfwp-field input[type=text]:focus,.okfwp .okfwp-field input[type=number]:focus,.okfwp .okfwp-field textarea:focus,.okfwp .okfwp-field select:focus{border-color:var(--bb-accent);box-shadow:0 0 0 3px rgba(44,94,156,.15);outline:none}
+.okfwp-checks{margin-top:2px}
+.okfwp-checks label{display:block;margin:7px 0;font-size:14px;color:var(--bb-ink-soft)}
+.okfwp input[type=checkbox]{accent-color:var(--bb-accent)}
+.okfwp input[type=checkbox]:checked{background:var(--bb-accent);border-color:var(--bb-accent)}
+.okfwp input[type=checkbox]:checked::before{color:#fff}
+.okfwp-checks code,.okfwp-field code{font-size:12px;background:var(--bb-soft-2);color:var(--bb-accent-strong);padding:1px 6px;border-radius:5px}
+/* Tables. */
+.okfwp-table{width:100%;border-collapse:collapse;font-size:13px;margin:6px 0 0}
+.okfwp-table th{text-align:left;font-weight:700;color:var(--bb-muted);border-bottom:1px solid var(--bb-border);padding:8px 10px;font-size:11px;text-transform:uppercase;letter-spacing:.04em}
+.okfwp-table td{border-bottom:1px solid var(--bb-soft-2);padding:9px 10px;vertical-align:top;color:var(--bb-ink-soft)}
+.okfwp-table tbody tr:hover{background:var(--bb-soft)}
+.okfwp-table td a{text-decoration:none;font-weight:600;color:var(--bb-accent)}
+.okfwp-h3{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--bb-muted-2);margin:18px 0 6px}
+.okfwp-opps{list-style:none;margin:0;padding:0}
+.okfwp-opps li{padding:9px 0;border-bottom:1px solid var(--bb-soft-2);font-size:13px;line-height:1.55}
+.okfwp-opps li:last-child{border-bottom:none}
+.okfwp-opps a{text-decoration:none;font-weight:600;color:var(--bb-accent)}
+.okfwp-dim{color:var(--bb-muted-2)}
+.okfwp-help{display:inline-flex;align-items:center;justify-content:center;width:15px;height:15px;border-radius:50%;border:1px solid var(--bb-border-strong);color:var(--bb-muted);font-size:10px;font-weight:700;font-style:italic;line-height:1;cursor:help;vertical-align:middle;margin-left:6px}
+.okfwp-table th[title]{cursor:help;text-decoration:underline dotted var(--bb-border-strong);text-underline-offset:3px}
+/* Knowledge graph: already on the terminal ink; align the chrome. */
 .okfwp-graph-card>h2:first-child{margin-top:0}
-.okfwp-graph{width:100%;height:420px;display:block;background:#0f1115;border:1px solid #2a2f3a;border-radius:10px;margin-top:6px;cursor:grab;touch-action:none}
+.okfwp-graph{width:100%;height:420px;display:block;background:var(--bb-term-bg);border:1px solid var(--bb-term-line);border-radius:var(--bb-rad);margin-top:6px;cursor:grab;touch-action:none}
 .okfwp-graph:active{cursor:grabbing}
-.okfwp-legend{display:flex;gap:18px;flex-wrap:wrap;margin:11px 2px 0;font-size:12px;color:#646970}
+.okfwp-legend{display:flex;gap:18px;flex-wrap:wrap;margin:11px 2px 0;font-size:12px;color:var(--bb-muted)}
 .okfwp-legend span{display:inline-flex;align-items:center;gap:6px}
 .okfwp-dot{display:inline-block;width:10px;height:10px;border-radius:50%}
-.okfwp-social{display:flex;gap:14px;margin:14px 0 0;align-items:center}
-.okfwp-social a{display:inline-flex;color:#50575e}
-.okfwp-social a:hover{color:#2c5e9c}
-.okfwp-social svg{display:block;width:18px;height:18px}
 .okfwp-graph-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:6px}
 .okfwp-graph-head h2{margin:0}
 .okfwp-graph-actions{display:flex;gap:6px;align-items:center}
 .okfwp-graph-tools{display:flex;gap:6px;align-items:center}
 .okfwp-graph-tools .button{min-width:34px;text-align:center}
 .okfwp-graph-tools #okfwp-zin,.okfwp-graph-tools #okfwp-zout{font-size:16px}
-.okfwp-field{margin:0 0 22px}
-.okfwp-field .head{display:block;font-weight:600;margin:0 0 6px}
-.okfwp-field .desc{color:#646970;font-size:12px;margin:6px 0 0}
-.okfwp-checks label{display:block;margin:5px 0}
-.okfwp-checks code,.okfwp-field code{font-size:12px}
-.okfwp-table{width:100%;border-collapse:collapse;font-size:13px;margin:6px 0 0}
-.okfwp-table th{text-align:left;font-weight:600;color:#646970;border-bottom:1px solid #dcdcde;padding:6px 10px;font-size:11px;text-transform:uppercase;letter-spacing:.04em}
-.okfwp-table td{border-bottom:1px solid #f0f0f1;padding:7px 10px;vertical-align:top}
-.okfwp-table td a{text-decoration:none;font-weight:600}
-.okfwp-h3{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:#8c8f94;margin:18px 0 6px}
-.okfwp-opps{list-style:none;margin:0;padding:0}
-.okfwp-opps li{padding:8px 0;border-bottom:1px solid #f0f0f1;font-size:13px;line-height:1.5}
-.okfwp-opps li:last-child{border-bottom:none}
-.okfwp-opps a{text-decoration:none;font-weight:600}
-.okfwp-dim{color:#8c8f94}
-.okfwp-help{display:inline-flex;align-items:center;justify-content:center;width:15px;height:15px;border-radius:50%;border:1px solid #b4b9bf;color:#787c82;font-size:10px;font-weight:700;font-style:italic;line-height:1;cursor:help;vertical-align:middle;margin-left:6px}
-.okfwp-table th[title]{cursor:help;text-decoration:underline dotted #c4c8cc;text-underline-offset:3px}
+/* Social. */
+.okfwp-social{display:flex;gap:14px;margin:14px 0 0;align-items:center}
+.okfwp-social a{display:inline-flex;color:var(--bb-muted)}
+.okfwp-social a:hover{color:var(--bb-accent)}
+.okfwp-social svg{display:block;width:18px;height:18px}
 CSS;
 }
 
