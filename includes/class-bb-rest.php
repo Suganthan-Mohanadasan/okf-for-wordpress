@@ -143,7 +143,20 @@ class BB_REST {
 	}
 
 	public static function grade_post( $req ) {
-		return self::for_post( new BB_Grader(), absint( $req->get_param( 'post_id' ) ) );
+		$pid  = absint( $req->get_param( 'post_id' ) );
+		$post = get_post( $pid );
+		if ( ! $post ) {
+			return new WP_Error( 'bb_no_post', 'Post not found.', array( 'status' => 404 ) );
+		}
+		// Grade the live editor content when provided, else the saved post.
+		// Content-scope only (no self-fetch, so no loopback); the url-scope checks
+		// run in the site scan after publish.
+		$raw  = $req->get_param( 'content' );
+		$src  = ( null !== $raw && '' !== $raw ) ? (string) $raw : $post->post_content;
+		$html = apply_filters( 'the_content', $src );
+		$res  = ( new BB_Grader() )->grade_html( $html, wp_strip_all_tags( $html ) );
+		$res['mode'] = 'content';
+		return $res;
 	}
 
 	private static function for_post( $grader, $pid ) {

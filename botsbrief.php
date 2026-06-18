@@ -46,6 +46,7 @@ require_once OKFWP_DIR . 'includes/class-bb-grader.php';
 require_once OKFWP_DIR . 'includes/class-bb-retrieve.php';
 require_once OKFWP_DIR . 'includes/class-bb-agent.php';
 require_once OKFWP_DIR . 'includes/class-bb-webmcp.php';
+require_once OKFWP_DIR . 'includes/class-bb-editor.php';
 require_once OKFWP_DIR . 'includes/class-bb-rest.php';
 require_once OKFWP_DIR . 'includes/class-bb-bot-monitor.php';
 if ( is_admin() ) {
