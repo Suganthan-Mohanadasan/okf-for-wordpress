@@ -2,7 +2,7 @@
 /**
  * BotsBrief legacy module: knowledge-graph build, render, and JS.
  * Extracted verbatim from botsbrief.php (v1.3.0) during the v2 modular refactor.
- * No behaviour change. Functions keep their okfwp_* names; all are global.
+ * No behaviour change. Functions keep their botsbrief_* names; all are global.
  */
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -10,8 +10,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 /** Compute the capped graph payload + the human note. Shared by the data
  * script (enqueued) and the card markup, so the two always agree. */
-function okfwp_graph_build( $graph ) {
-	$settings = okfwp_get_settings();
+function botsbrief_graph_build( $graph ) {
+	$settings = botsbrief_get_settings();
 	$cap      = max( 10, (int) $settings['graph_cap'] ); // most a browser should draw at once; the full set stays in the bundle
 	$nodes = isset( $graph['nodes'] ) && is_array( $graph['nodes'] ) ? $graph['nodes'] : array();
 	$edges = isset( $graph['edges'] ) && is_array( $graph['edges'] ) ? $graph['edges'] : array();
@@ -67,40 +67,40 @@ function okfwp_graph_build( $graph ) {
 }
 
 /** The knowledge graph card markup. The data payload and viz script are
- * enqueued by BB_Admin::assets on the Tools page, so this prints no inline scripts. */
-function okfwp_admin_graph( $graph ) {
-	$built = okfwp_graph_build( $graph );
+ * enqueued by BotsBrief_Admin::assets on the Tools page, so this prints no inline scripts. */
+function botsbrief_admin_graph( $graph ) {
+	$built = botsbrief_graph_build( $graph );
 	$note  = $built['note'];
 
-	$html  = '<div class="okfwp-card okfwp-graph-card">';
-	$html .= '<div class="okfwp-graph-head"><h2>Your knowledge graph</h2><div class="okfwp-graph-actions">';
-	$html .= '<div class="okfwp-graph-tools" id="okfwp-graph-tools">';
-	$html .= '<button type="button" class="button" id="okfwp-zout" title="Zoom out" aria-label="Zoom out">&minus;</button>';
-	$html .= '<button type="button" class="button" id="okfwp-zin" title="Zoom in" aria-label="Zoom in">+</button>';
-	$html .= '<button type="button" class="button" id="okfwp-zreset">Reset</button>';
+	$html  = '<div class="botsbrief-card botsbrief-graph-card">';
+	$html .= '<div class="botsbrief-graph-head"><h2>Your knowledge graph</h2><div class="botsbrief-graph-actions">';
+	$html .= '<div class="botsbrief-graph-tools" id="botsbrief-graph-tools">';
+	$html .= '<button type="button" class="button" id="botsbrief-zout" title="Zoom out" aria-label="Zoom out">&minus;</button>';
+	$html .= '<button type="button" class="button" id="botsbrief-zin" title="Zoom in" aria-label="Zoom in">+</button>';
+	$html .= '<button type="button" class="button" id="botsbrief-zreset">Reset</button>';
 	$html .= '</div>';
-	$html .= '<button type="button" class="button" id="okfwp-toggle">Hide</button>';
+	$html .= '<button type="button" class="button" id="botsbrief-toggle">Hide</button>';
 	$html .= '</div></div>';
-	$html .= '<p class="okfwp-note">' . esc_html( $note ) . '</p>';
-	$html .= '<div id="okfwp-graph-wrap">';
-	$html .= '<svg id="okfwp-graph" class="okfwp-graph" role="img" aria-label="Knowledge graph of your content"></svg>';
-	$html .= '<div class="okfwp-legend">';
-	$html .= '<span><i class="okfwp-dot" style="background:#5291d7"></i> Post</span>';
-	$html .= '<span><i class="okfwp-dot" style="background:#8ab4e8"></i> Page</span>';
-	$html .= '<span><i class="okfwp-dot" style="background:#3f5b86"></i> Internal link</span>';
+	$html .= '<p class="botsbrief-note">' . esc_html( $note ) . '</p>';
+	$html .= '<div id="botsbrief-graph-wrap">';
+	$html .= '<svg id="botsbrief-graph" class="botsbrief-graph" role="img" aria-label="Knowledge graph of your content"></svg>';
+	$html .= '<div class="botsbrief-legend">';
+	$html .= '<span><i class="botsbrief-dot" style="background:#5291d7"></i> Post</span>';
+	$html .= '<span><i class="botsbrief-dot" style="background:#8ab4e8"></i> Page</span>';
+	$html .= '<span><i class="botsbrief-dot" style="background:#3f5b86"></i> Internal link</span>';
 	$html .= '</div></div>';
 	return $html;
 }
 
 /** Self-contained force-directed graph renderer (vanilla JS, no dependencies). */
-function okfwp_graph_js() {
+function botsbrief_graph_js() {
 	return <<<'JS'
-window.okfwpInitGraph = function () {
-  if (window.__okfwpGraphReady) { return; }
-  var data = window.OKFWP_GRAPH;
-  var svg = document.getElementById('okfwp-graph');
+window.botsbriefInitGraph = function () {
+  if (window.__botsbriefGraphReady) { return; }
+  var data = window.BOTSBRIEF_GRAPH;
+  var svg = document.getElementById('botsbrief-graph');
   if (!svg || !data || !data.nodes || !data.nodes.length) { return; }
-  window.__okfwpGraphReady = true;
+  window.__botsbriefGraphReady = true;
   var NS = 'http://www.w3.org/2000/svg';
   var rect = svg.getBoundingClientRect();
   var W = Math.max(320, Math.round(rect.width)) || 900;
@@ -150,7 +150,7 @@ window.okfwpInitGraph = function () {
 
   var defs = document.createElementNS(NS, 'defs');
   var marker = document.createElementNS(NS, 'marker');
-  marker.setAttribute('id', 'okfwp-arrow');
+  marker.setAttribute('id', 'botsbrief-arrow');
   marker.setAttribute('viewBox', '0 0 10 10');
   marker.setAttribute('refX', '9'); marker.setAttribute('refY', '5');
   marker.setAttribute('markerWidth', '6'); marker.setAttribute('markerHeight', '6');
@@ -188,7 +188,7 @@ window.okfwpInitGraph = function () {
     var ln = document.createElementNS(NS, 'line');
     ln.setAttribute('stroke', 'rgba(130,175,230,0.28)');
     ln.setAttribute('stroke-width', '1.3');
-    ln.setAttribute('marker-end', 'url(#okfwp-arrow)');
+    ln.setAttribute('marker-end', 'url(#botsbrief-arrow)');
     gE.appendChild(ln); return ln;
   });
 
@@ -296,9 +296,9 @@ window.okfwpInitGraph = function () {
     sc = Math.max(0.2, Math.min(4, sc * f));
     tx = cx - lx * sc; ty = cy - ly * sc; applyView();
   }
-  var bIn = document.getElementById('okfwp-zin');
-  var bOut = document.getElementById('okfwp-zout');
-  var bReset = document.getElementById('okfwp-zreset');
+  var bIn = document.getElementById('botsbrief-zin');
+  var bOut = document.getElementById('botsbrief-zout');
+  var bReset = document.getElementById('botsbrief-zreset');
   if (bIn) { bIn.addEventListener('click', function () { zoomBy(1.25); }); }
   if (bOut) { bOut.addEventListener('click', function () { zoomBy(1 / 1.25); }); }
   if (bReset) { bReset.addEventListener('click', function () { fitView(); }); }
@@ -310,12 +310,12 @@ window.okfwpInitGraph = function () {
 };
 
 (function () {
-  var data = window.OKFWP_GRAPH || { nodes: [] };
-  var wrap = document.getElementById('okfwp-graph-wrap');
-  var tools = document.getElementById('okfwp-graph-tools');
-  var btn = document.getElementById('okfwp-toggle');
+  var data = window.BOTSBRIEF_GRAPH || { nodes: [] };
+  var wrap = document.getElementById('botsbrief-graph-wrap');
+  var tools = document.getElementById('botsbrief-graph-tools');
+  var btn = document.getElementById('botsbrief-toggle');
   if (!wrap || !btn) { return; }
-  var key = 'okfwp_graph_open';
+  var key = 'botsbrief_graph_open';
   var pref = null;
   try { pref = window.localStorage.getItem(key); } catch (e) {}
   var open = pref === null ? (data.nodes.length <= 150) : (pref === '1');
@@ -323,7 +323,7 @@ window.okfwpInitGraph = function () {
     wrap.style.display = open ? '' : 'none';
     if (tools) { tools.style.display = open ? '' : 'none'; }
     btn.textContent = open ? 'Hide' : 'Show';
-    if (open) { window.okfwpInitGraph(); }
+    if (open) { window.botsbriefInitGraph(); }
   }
   btn.addEventListener('click', function () {
     open = !open;

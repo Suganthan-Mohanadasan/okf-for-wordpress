@@ -2,7 +2,7 @@
 /**
  * BotsBrief legacy module: OKF bundle generator, llms.txt, markdown/frontmatter helpers.
  * Extracted verbatim from botsbrief.php (v1.3.0) during the v2 modular refactor.
- * No behaviour change. Functions keep their okfwp_* names; all are global.
+ * No behaviour change. Functions keep their botsbrief_* names; all are global.
  */
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -12,10 +12,10 @@ if ( ! defined( 'ABSPATH' ) ) {
  * Build the whole OKF bundle from published posts + pages.
  * Returns [ 'files' => [ ['path','content'], ... ], 'graph' => [...], 'stats' => [...] ].
  */
-function okfwp_build_bundle() {
-	$settings = okfwp_get_settings();
+function botsbrief_build_bundle() {
+	$settings = botsbrief_get_settings();
 	$query    = new WP_Query( array(
-		'post_type'      => okfwp_valid_post_types( $settings['post_types'] ),
+		'post_type'      => botsbrief_valid_post_types( $settings['post_types'] ),
 		'post_status'    => 'publish',
 		'posts_per_page' => -1,
 		'orderby'        => 'date',
@@ -29,7 +29,7 @@ function okfwp_build_bundle() {
 		if ( in_array( (int) $p->ID, $exclude, true ) ) {
 			return false;
 		}
-		return empty( $settings['skip_noindex'] ) || ! okfwp_is_noindex( $p );
+		return empty( $settings['skip_noindex'] ) || ! botsbrief_is_noindex( $p );
 	} ) );
 
 	// First pass: assign a stable concept id (filename) per post and map post ID -> id.
@@ -37,7 +37,7 @@ function okfwp_build_bundle() {
 	$id_by_postid  = array();
 	$concepts      = array();
 	foreach ( $posts as $p ) {
-		$id                       = okfwp_safe_id( $p->post_name ? $p->post_name : ( 'post-' . $p->ID ), $used );
+		$id                       = botsbrief_safe_id( $p->post_name ? $p->post_name : ( 'post-' . $p->ID ), $used );
 		$used[ $id ]              = true;
 		$permalink                = get_permalink( $p ); // WP formats this per the site's permalink structure
 		$id_by_postid[ $p->ID ]   = $id;
@@ -55,14 +55,14 @@ function okfwp_build_bundle() {
 		$p     = $c['post'];
 		$title = get_the_title( $p );
 		$type  = ( 'page' === $p->post_type ) ? 'Page' : 'Article';
-		$desc  = okfwp_description( $p );
-		$tags  = okfwp_tags( $p );
+		$desc  = botsbrief_description( $p );
+		$tags  = botsbrief_tags( $p );
 		$ts    = get_post_modified_time( 'c', true, $p ); // ISO 8601, UTC
 
-		$body = okfwp_html_to_markdown( apply_filters( 'the_content', $p->post_content ) ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- intentionally applying WordPress core's the_content filter
-		$body = okfwp_link_graph( $body, $c['id'], $id_by_postid, $edges );
+		$body = botsbrief_html_to_markdown( apply_filters( 'the_content', $p->post_content ) ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- intentionally applying WordPress core's the_content filter
+		$body = botsbrief_link_graph( $body, $c['id'], $id_by_postid, $edges );
 
-		$fm      = okfwp_frontmatter( $type, $title, $desc, $c['permalink'], $tags, $ts );
+		$fm      = botsbrief_frontmatter( $type, $title, $desc, $c['permalink'], $tags, $ts );
 		$heading = preg_match( '/^\s*#{1,6}\s/', $body ) ? '' : ( '# ' . $title . "\n\n" );
 
 		$files[] = array( 'path' => $c['id'] . '.md', 'content' => $fm . "\n\n" . $heading . $body . "\n" );
@@ -76,8 +76,8 @@ function okfwp_build_bundle() {
 		}
 	}
 
-	$files[] = array( 'path' => 'index.md', 'content' => okfwp_index_md( $entries ) );
-	$log     = okfwp_log_md( $entries );
+	$files[] = array( 'path' => 'index.md', 'content' => botsbrief_index_md( $entries ) );
+	$log     = botsbrief_log_md( $entries );
 	if ( $log ) {
 		$files[] = array( 'path' => 'log.md', 'content' => $log );
 	}
@@ -86,12 +86,12 @@ function okfwp_build_bundle() {
 		'files' => $files,
 		'graph' => array( 'nodes' => $nodes, 'edges' => $edges ),
 		'stats' => array( 'posts' => count( $posts ), 'concepts' => count( $nodes ), 'edges' => count( $edges ) ),
-		'llms'  => okfwp_llms_txt( $llms_pages, $llms_posts ),
+		'llms'  => botsbrief_llms_txt( $llms_pages, $llms_posts ),
 	);
 }
 
 /** Build the llms.txt content: site name, blurb, bundle pointer, pages, posts. */
-function okfwp_llms_txt( $pages, $posts ) {
+function botsbrief_llms_txt( $pages, $posts ) {
 	$name = get_bloginfo( 'name' );
 	$desc = get_bloginfo( 'description' );
 
@@ -124,7 +124,7 @@ function okfwp_llms_txt( $pages, $posts ) {
 }
 
 /** A page/post description: Rank Math, then Yoast, then the excerpt. */
-function okfwp_description( $p ) {
+function botsbrief_description( $p ) {
 	$d = get_post_meta( $p->ID, 'rank_math_description', true );
 	if ( ! $d ) {
 		$d = get_post_meta( $p->ID, '_yoast_wpseo_metadesc', true );
@@ -138,7 +138,7 @@ function okfwp_description( $p ) {
 }
 
 /** Tags + categories, deduped, capped at 12. */
-function okfwp_tags( $p ) {
+function botsbrief_tags( $p ) {
 	$tags = array();
 	$t    = get_the_tags( $p->ID );
 	if ( is_array( $t ) ) {
@@ -159,7 +159,7 @@ function okfwp_tags( $p ) {
 }
 
 /** Build a unique, filesystem-safe concept id. */
-function okfwp_safe_id( $raw, $used ) {
+function botsbrief_safe_id( $raw, $used ) {
 	$id = sanitize_title( $raw );
 	if ( ! $id ) {
 		$id = 'page';
@@ -174,19 +174,19 @@ function okfwp_safe_id( $raw, $used ) {
 }
 
 /** YAML-quote a string. */
-function okfwp_yaml( $s ) {
+function botsbrief_yaml( $s ) {
 	return '"' . str_replace( array( '\\', '"' ), array( '\\\\', '\\"' ), (string) $s ) . '"';
 }
 
 /** Assemble a concept's YAML frontmatter block. */
-function okfwp_frontmatter( $type, $title, $desc, $url, $tags, $ts ) {
-	$lines   = array( '---', 'type: ' . okfwp_yaml( $type ), 'title: ' . okfwp_yaml( $title ) );
+function botsbrief_frontmatter( $type, $title, $desc, $url, $tags, $ts ) {
+	$lines   = array( '---', 'type: ' . botsbrief_yaml( $type ), 'title: ' . botsbrief_yaml( $title ) );
 	if ( $desc ) {
-		$lines[] = 'description: ' . okfwp_yaml( $desc );
+		$lines[] = 'description: ' . botsbrief_yaml( $desc );
 	}
-	$lines[] = 'resource: ' . okfwp_yaml( $url );
+	$lines[] = 'resource: ' . botsbrief_yaml( $url );
 	if ( ! empty( $tags ) ) {
-		$lines[] = 'tags: [' . implode( ', ', array_map( 'okfwp_yaml', $tags ) ) . ']';
+		$lines[] = 'tags: [' . implode( ', ', array_map( 'botsbrief_yaml', $tags ) ) . ']';
 	}
 	if ( $ts ) {
 		$lines[] = 'timestamp: ' . $ts;
@@ -200,7 +200,7 @@ function okfwp_frontmatter( $type, $title, $desc, $url, $tags, $ts ) {
  * Links are resolved through url_to_postid() so any form survives: pretty or
  * plain permalinks, relative paths, trailing slash or not, http or https.
  */
-function okfwp_link_graph( $body, $source_id, $id_by_postid, &$edges ) {
+function botsbrief_link_graph( $body, $source_id, $id_by_postid, &$edges ) {
 	return preg_replace_callback(
 		'/\]\((https?:\/\/[^)\s]+|\/[^)\s]+)\)/',
 		function ( $m ) use ( $source_id, $id_by_postid, &$edges ) {
@@ -217,17 +217,17 @@ function okfwp_link_graph( $body, $source_id, $id_by_postid, &$edges ) {
 }
 
 /** Convert rendered HTML to clean markdown (DOM walk, no dependencies). */
-function okfwp_html_to_markdown( $html ) {
+function botsbrief_html_to_markdown( $html ) {
 	$html = trim( (string) $html );
 	if ( '' === $html ) {
 		return '';
 	}
 	$dom = new DOMDocument();
 	libxml_use_internal_errors( true );
-	$dom->loadHTML( '<?xml encoding="utf-8"?><div id="okfwp-root">' . $html . '</div>' );
+	$dom->loadHTML( '<?xml encoding="utf-8"?><div id="botsbrief-root">' . $html . '</div>' );
 	libxml_clear_errors();
-	$root = $dom->getElementById( 'okfwp-root' );
-	$md   = $root ? okfwp_walk( $root ) : '';
+	$root = $dom->getElementById( 'botsbrief-root' );
+	$md   = $root ? botsbrief_walk( $root ) : '';
 
 	// Tidy whitespace.
 	$md = preg_replace( "/[ \t]+/", ' ', $md );
@@ -237,7 +237,7 @@ function okfwp_html_to_markdown( $html ) {
 }
 
 /** Recursive DOM-to-markdown walker. */
-function okfwp_walk( $node ) {
+function botsbrief_walk( $node ) {
 	$out = '';
 	foreach ( $node->childNodes as $child ) {
 		if ( XML_TEXT_NODE === $child->nodeType ) {
@@ -262,23 +262,23 @@ function okfwp_walk( $node ) {
 			case 'h4':
 			case 'h5':
 			case 'h6':
-				$out .= "\n\n" . str_repeat( '#', (int) substr( $tag, 1 ) ) . ' ' . trim( okfwp_walk( $child ) ) . "\n\n";
+				$out .= "\n\n" . str_repeat( '#', (int) substr( $tag, 1 ) ) . ' ' . trim( botsbrief_walk( $child ) ) . "\n\n";
 				break;
 			case 'p':
-				$out .= "\n\n" . okfwp_walk( $child ) . "\n\n";
+				$out .= "\n\n" . botsbrief_walk( $child ) . "\n\n";
 				break;
 			case 'br':
 				$out .= "\n";
 				break;
 			case 'ul':
 			case 'ol':
-				$out .= "\n" . okfwp_walk( $child ) . "\n";
+				$out .= "\n" . botsbrief_walk( $child ) . "\n";
 				break;
 			case 'li':
-				$out .= "\n- " . trim( okfwp_walk( $child ) );
+				$out .= "\n- " . trim( botsbrief_walk( $child ) );
 				break;
 			case 'blockquote':
-				$out .= "\n\n> " . trim( okfwp_walk( $child ) ) . "\n\n";
+				$out .= "\n\n> " . trim( botsbrief_walk( $child ) ) . "\n\n";
 				break;
 			case 'pre':
 				$out .= "\n\n```\n" . trim( $child->textContent ) . "\n```\n\n";
@@ -288,7 +288,7 @@ function okfwp_walk( $node ) {
 				break;
 			case 'a':
 				$href = $child->getAttribute( 'href' );
-				$text = okfwp_walk( $child );
+				$text = botsbrief_walk( $child );
 				$out .= ( $href && '' !== trim( $text ) ) ? '[' . $text . '](' . $href . ')' : $text;
 				break;
 			case 'img':
@@ -299,23 +299,23 @@ function okfwp_walk( $node ) {
 				break;
 			case 'strong':
 			case 'b':
-				$out .= '**' . okfwp_walk( $child ) . '**';
+				$out .= '**' . botsbrief_walk( $child ) . '**';
 				break;
 			case 'em':
 			case 'i':
-				$out .= '*' . okfwp_walk( $child ) . '*';
+				$out .= '*' . botsbrief_walk( $child ) . '*';
 				break;
 			default:
-				$out .= okfwp_walk( $child ); // div, span, figure, etc.: just descend
+				$out .= botsbrief_walk( $child ); // div, span, figure, etc.: just descend
 		}
 	}
 	return $out;
 }
 
 /** The root index.md (lists every concept). */
-function okfwp_index_md( $entries ) {
+function botsbrief_index_md( $entries ) {
 	$site     = wp_parse_url( home_url(), PHP_URL_HOST );
-	$settings = okfwp_get_settings();
+	$settings = botsbrief_get_settings();
 	$title    = '' !== $settings['bundle_title'] ? $settings['bundle_title'] : ( 'Knowledge Bundle for ' . $site );
 	$desc     = '' !== $settings['bundle_desc'] ? $settings['bundle_desc'] : ( 'An OKF v0.1 bundle generated from ' . $site . ' by the OKF for WordPress plugin.' );
 	$lines    = array( '---', 'okf_version: "0.1"', '---', '', '# ' . $title, '', $desc, '', '# Concepts', '' );
@@ -331,7 +331,7 @@ function okfwp_index_md( $entries ) {
 }
 
 /** log.md grouped by modified date, newest first. */
-function okfwp_log_md( $entries ) {
+function botsbrief_log_md( $entries ) {
 	$by_date = array();
 	foreach ( $entries as $e ) {
 		if ( $e['date'] ) {
@@ -358,8 +358,8 @@ function okfwp_log_md( $entries ) {
  * ---------------------------------------------------------------------- */
 
 /** Build the bundle and store it as a single option, keyed by filename. */
-function okfwp_store_bundle() {
-	$bundle = okfwp_build_bundle();
+function botsbrief_store_bundle() {
+	$bundle = botsbrief_build_bundle();
 	$files  = array();
 	foreach ( $bundle['files'] as $f ) {
 		$files[ $f['path'] ] = $f['content'];
@@ -371,7 +371,7 @@ function okfwp_store_bundle() {
 		'llms'      => isset( $bundle['llms'] ) ? $bundle['llms'] : '',
 		'generated' => gmdate( 'Y-m-d H:i:s' ),
 	);
-	update_option( 'okfwp_bundle', $store, false ); // do not autoload; it can be large
+	update_option( 'botsbrief_bundle', $store, false ); // do not autoload; it can be large
 	return $store;
 }
 

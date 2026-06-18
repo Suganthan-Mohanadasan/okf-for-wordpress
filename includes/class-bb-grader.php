@@ -18,7 +18,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-class BB_Grader {
+class BotsBrief_Grader {
 
 	/** Category and check definitions. Weights are within-category. */
 	public static function categories() {
@@ -119,7 +119,7 @@ class BB_Grader {
 	 */
 	public function grade_url( $url ) {
 		// Fetch as the crawler the owner chose to simulate (Settings → Grading).
-		$resp = BB_Fetcher::fetch( $url, okfwp_grade_ua() );
+		$resp = BotsBrief_Fetcher::fetch( $url, botsbrief_grade_ua() );
 		if ( is_wp_error( $resp ) ) {
 			return array(
 				'url'     => $url,
@@ -145,8 +145,8 @@ class BB_Grader {
 			'headers'       => $resp['headers'],
 			'html'          => $resp['body'],
 			'expected_text' => $expected,
-			'a'             => BB_Fetcher::analyse( $resp['body'] ),
-			'robots'        => BB_Fetcher::get_robots( home_url( '/' ) ),
+			'a'             => BotsBrief_Fetcher::analyse( $resp['body'] ),
+			'robots'        => BotsBrief_Fetcher::get_robots( home_url( '/' ) ),
 			'home'          => home_url( '/' ),
 		);
 
@@ -165,7 +165,7 @@ class BB_Grader {
 			'headers'       => array(),
 			'html'          => (string) $html,
 			'expected_text' => $expected,
-			'a'             => BB_Fetcher::analyse( $html ),
+			'a'             => BotsBrief_Fetcher::analyse( $html ),
 			'robots'        => $robots ? $robots : array( 'ok' => false, 'groups' => array() ),
 			'home'          => home_url( '/' ),
 		);
@@ -196,10 +196,10 @@ class BB_Grader {
 			$checks     = array();
 
 			foreach ( $cat['checks'] as $id => $weight ) {
-				if ( ! method_exists( 'BB_Checks', $id ) ) {
+				if ( ! method_exists( 'BotsBrief_Checks', $id ) ) {
 					continue;
 				}
-				$res    = call_user_func( array( 'BB_Checks', $id ), $ctx );
+				$res    = call_user_func( array( 'BotsBrief_Checks', $id ), $ctx );
 				$status = $res['status'];
 				if ( 'na' !== $status ) {
 					$applicable += $weight;
@@ -211,7 +211,7 @@ class BB_Grader {
 					'weight'     => $weight,
 					'status'     => $status,
 					'detail'     => $res['detail'],
-					'suggestion' => BB_Suggestions::get( $id, $status ),
+					'suggestion' => BotsBrief_Suggestions::get( $id, $status ),
 				);
 			}
 

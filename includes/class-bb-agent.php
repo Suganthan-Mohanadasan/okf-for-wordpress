@@ -17,7 +17,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-class BB_Agent {
+class BotsBrief_Agent {
 
 	const NS = 'botsbrief';
 
@@ -58,11 +58,11 @@ class BB_Agent {
 	}
 
 	public static function run_search_posts( $args ) {
-		return BB_Retrieve::search_posts( isset( $args['query'] ) ? $args['query'] : '', isset( $args['per_page'] ) ? $args['per_page'] : 5 );
+		return BotsBrief_Retrieve::search_posts( isset( $args['query'] ) ? $args['query'] : '', isset( $args['per_page'] ) ? $args['per_page'] : 5 );
 	}
 
 	public static function run_get_post_markdown( $args ) {
-		$md = BB_Retrieve::get_post_markdown_by_id( isset( $args['id'] ) ? $args['id'] : 0 );
+		$md = BotsBrief_Retrieve::get_post_markdown_by_id( isset( $args['id'] ) ? $args['id'] : 0 );
 		return null === $md ? 'No published post or page found for that id.' : $md;
 	}
 
@@ -109,7 +109,7 @@ class BB_Agent {
 	}
 
 	public static function mcp_permission() {
-		$s = okfwp_get_settings();
+		$s = botsbrief_get_settings();
 		if ( empty( $s['enable_mcp'] ) ) {
 			return new WP_Error( 'botsbrief_mcp_off', 'The BotsBrief MCP server is turned off.', array( 'status' => 404 ) );
 		}
@@ -147,7 +147,7 @@ class BB_Agent {
 						array(
 							'protocolVersion' => '2024-11-05',
 							'capabilities'    => array( 'tools' => array( 'listChanged' => false ) ),
-							'serverInfo'      => array( 'name' => 'botsbrief-server', 'version' => OKFWP_VERSION ),
+							'serverInfo'      => array( 'name' => 'botsbrief-server', 'version' => BOTSBRIEF_VERSION ),
 						)
 					),
 					200
@@ -205,7 +205,7 @@ class BB_Agent {
 	/** Crude per-IP limiter: 120 requests per minute, via a transient. */
 	private static function rate_ok() {
 		$ip  = isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : 'unknown';
-		$key = 'bb_mcp_rl_' . md5( $ip );
+		$key = 'botsbrief_mcp_rl_' . md5( $ip );
 		$n   = (int) get_transient( $key );
 		if ( $n >= 120 ) {
 			return false;
@@ -216,7 +216,7 @@ class BB_Agent {
 
 	/** Capability state for the admin UI. */
 	public static function capabilities() {
-		$s = okfwp_get_settings();
+		$s = botsbrief_get_settings();
 		return array(
 			array( 'key' => 'markdown', 'label' => 'Markdown endpoints', 'maturity' => 'Stable', 'note' => 'Serve any page as clean Markdown for agents to fetch.', 'enabled' => ! empty( $s['enable_markdown'] ) ),
 			array( 'key' => 'mcp', 'label' => 'MCP server', 'maturity' => 'Read-only', 'note' => 'Expose your content as MCP tools agents can call.', 'enabled' => ! empty( $s['enable_mcp'] ) ),
@@ -226,4 +226,4 @@ class BB_Agent {
 	}
 }
 
-BB_Agent::register();
+BotsBrief_Agent::register();

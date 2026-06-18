@@ -2,25 +2,25 @@
 /**
  * BotsBrief legacy module: rewrite rules, /okf/ + /llms.txt serving, save/lifecycle hooks.
  * Extracted verbatim from botsbrief.php (v1.3.0) during the v2 modular refactor.
- * No behaviour change. Functions keep their okfwp_* names; all are global.
+ * No behaviour change. Functions keep their botsbrief_* names; all are global.
  */
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
 /** Pretty URLs: /okf/ and /okf/<file>.md route to the okf query var. */
-function okfwp_add_rewrite_rules() {
+function botsbrief_add_rewrite_rules() {
 	add_rewrite_rule( '^okf/?$', 'index.php?okf=index.md', 'top' );
 	add_rewrite_rule( '^okf/([A-Za-z0-9._-]+)/?$', 'index.php?okf=$matches[1]', 'top' );
 	add_rewrite_rule( '^llms\.txt$', 'index.php?okf_llms=1', 'top' );
 }
 add_action( 'init', function () {
-	okfwp_add_rewrite_rules();
+	botsbrief_add_rewrite_rules();
 	// Flush once per version, so the /okf/ rules self-heal if the activation
 	// flush was missed (manual file install, update over FTP, cached rules).
-	if ( get_option( 'okfwp_rewrite_version' ) !== OKFWP_VERSION ) {
+	if ( get_option( 'botsbrief_rewrite_version' ) !== BOTSBRIEF_VERSION ) {
 		flush_rewrite_rules();
-		update_option( 'okfwp_rewrite_version', OKFWP_VERSION );
+		update_option( 'botsbrief_rewrite_version', BOTSBRIEF_VERSION );
 	}
 } );
 
@@ -33,7 +33,7 @@ add_filter( 'query_vars', function ( $vars ) {
 
 /** Tell agents a Markdown bundle exists, via a discovery hint in the page head. */
 add_action( 'wp_head', function () {
-	$settings = okfwp_get_settings();
+	$settings = botsbrief_get_settings();
 	if ( empty( $settings['serve_llms_txt'] ) ) {
 		return;
 	}
@@ -41,16 +41,16 @@ add_action( 'wp_head', function () {
 } );
 
 /** Serve a bundle file when the okf query var is present. */
-add_action( 'template_redirect', 'okfwp_maybe_serve', 0 ); // before redirect_canonical (10), so .md files do not get slash-redirected
-function okfwp_maybe_serve() {
+add_action( 'template_redirect', 'botsbrief_maybe_serve', 0 ); // before redirect_canonical (10), so .md files do not get slash-redirected
+function botsbrief_maybe_serve() {
 	if ( get_query_var( 'okf_llms' ) ) {
-		$settings = okfwp_get_settings();
+		$settings = botsbrief_get_settings();
 		if ( empty( $settings['serve_llms_txt'] ) ) {
 			return; // feature off; let WordPress handle the request normally
 		}
-		$store = get_option( 'okfwp_bundle' );
+		$store = get_option( 'botsbrief_bundle' );
 		if ( ! is_array( $store ) || ! isset( $store['llms'] ) ) {
-			$store = okfwp_store_bundle();
+			$store = botsbrief_store_bundle();
 		}
 		status_header( 200 );
 		header( 'Content-Type: text/plain; charset=UTF-8' );
@@ -66,9 +66,9 @@ function okfwp_maybe_serve() {
 	}
 	$file = basename( (string) $file ); // no path traversal; this is only ever a flat filename
 
-	$store = get_option( 'okfwp_bundle' );
+	$store = get_option( 'botsbrief_bundle' );
 	if ( ! is_array( $store ) || empty( $store['files'] ) ) {
-		$store = okfwp_store_bundle(); // lazy build on first request
+		$store = botsbrief_store_bundle(); // lazy build on first request
 	}
 
 	if ( ! preg_match( '/^[A-Za-z0-9._-]+\.md$/', $file ) || ! isset( $store['files'][ $file ] ) ) {
@@ -87,8 +87,8 @@ function okfwp_maybe_serve() {
 }
 
 /** Regenerate when a post or page changes. */
-add_action( 'save_post', 'okfwp_on_save', 10, 2 );
-function okfwp_on_save( $post_id, $post ) {
+add_action( 'save_post', 'botsbrief_on_save', 10, 2 );
+function botsbrief_on_save( $post_id, $post ) {
 	if ( wp_is_post_revision( $post_id ) || wp_is_post_autosave( $post_id ) ) {
 		return;
 	}
@@ -98,20 +98,21 @@ function okfwp_on_save( $post_id, $post ) {
 	if ( ! ( $post instanceof WP_Post ) || ! in_array( $post->post_type, array( 'post', 'page' ), true ) ) {
 		return;
 	}
-	okfwp_store_bundle();
+	botsbrief_store_bundle();
 }
-add_action( 'trashed_post', 'okfwp_store_bundle' );
-add_action( 'untrashed_post', 'okfwp_store_bundle' );
-add_action( 'deleted_post', 'okfwp_store_bundle' );
+add_action( 'trashed_post', 'botsbrief_store_bundle' );
+add_action( 'untrashed_post', 'botsbrief_store_bundle' );
+add_action( 'deleted_post', 'botsbrief_store_bundle' );
 
 /** On activation: register rules, flush them, seed an initial bundle. */
-register_activation_hook( OKFWP_PLUGIN_FILE, function () {
-	okfwp_add_rewrite_rules();
+register_activation_hook( BOTSBRIEF_PLUGIN_FILE, function () {
+	botsbrief_add_rewrite_rules();
 	flush_rewrite_rules();
-	okfwp_store_bundle();
+	botsbrief_store_bundle();
 } );
 
-/** On deactivation: flush so the /okf/ rules are removed. */
-register_deactivation_hook( OKFWP_PLUGIN_FILE, function () {
+/** On deactivation: flush so the /okf/ rules are removed, and clear our cron. */
+register_deactivation_hook( BOTSBRIEF_PLUGIN_FILE, function () {
 	flush_rewrite_rules();
+	wp_clear_scheduled_hook( 'botsbrief_prune_hits' );
 } );

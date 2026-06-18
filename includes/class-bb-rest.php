@@ -11,7 +11,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-class BB_REST {
+class BotsBrief_REST {
 
 	const NS = 'botsbrief/v1';
 
@@ -75,7 +75,7 @@ class BB_REST {
 				'callback'            => function ( $req ) {
 					$days = absint( $req->get_param( 'days' ) );
 					$days = $days > 0 ? min( 90, $days ) : 30;
-					return BB_Bot_Monitor::dashboard( $days );
+					return BotsBrief_Bot_Monitor::dashboard( $days );
 				},
 			)
 		);
@@ -109,8 +109,8 @@ class BB_REST {
 
 	public static function agent_state() {
 		return array(
-			'capabilities' => BB_Agent::capabilities(),
-			'mcp_url'      => BB_Agent::mcp_url(),
+			'capabilities' => BotsBrief_Agent::capabilities(),
+			'mcp_url'      => BotsBrief_Agent::mcp_url(),
 		);
 	}
 
@@ -125,20 +125,30 @@ class BB_REST {
 		if ( ! isset( $map[ $key ] ) ) {
 			return new WP_Error( 'bb_bad_key', 'Unknown capability.', array( 'status' => 400 ) );
 		}
-		$settings                 = okfwp_get_settings();
+		$settings                 = botsbrief_get_settings();
 		$settings[ $map[ $key ] ] = $req->get_param( 'enabled' ) ? 1 : 0;
-		update_option( 'okfwp_settings', $settings );
+		update_option( 'botsbrief_settings', $settings );
 		return self::agent_state();
 	}
 
 	public static function grade( $req ) {
-		$grader = new BB_Grader();
+		$grader = new BotsBrief_Grader();
 		$pid    = absint( $req->get_param( 'post_id' ) );
 		if ( $pid ) {
 			return self::for_post( $grader, $pid );
 		}
 		$url = $req->get_param( 'url' );
-		$url = $url ? esc_url_raw( $url ) : home_url( '/' );
+		if ( $url ) {
+			// Only ever fetch the site's own pages. This is a server-side fetch,
+			// so an arbitrary host would be an SSRF vector even behind the admin gate.
+			$url  = esc_url_raw( $url );
+			$host = wp_parse_url( $url, PHP_URL_HOST );
+			if ( ! $host || strtolower( $host ) !== strtolower( (string) wp_parse_url( home_url(), PHP_URL_HOST ) ) ) {
+				return new WP_Error( 'botsbrief_bad_url', 'BotsBrief only grades pages on this site.', array( 'status' => 400 ) );
+			}
+		} else {
+			$url = home_url( '/' );
+		}
 		return array_merge( array( 'mode' => 'url' ), $grader->grade_url( $url ) );
 	}
 
@@ -154,7 +164,7 @@ class BB_REST {
 		$raw  = $req->get_param( 'content' );
 		$src  = ( null !== $raw && '' !== $raw ) ? (string) $raw : $post->post_content;
 		$html = apply_filters( 'the_content', $src );
-		$res  = ( new BB_Grader() )->grade_html( $html, wp_strip_all_tags( $html ) );
+		$res  = ( new BotsBrief_Grader() )->grade_html( $html, wp_strip_all_tags( $html ) );
 		$res['mode'] = 'content';
 		return $res;
 	}
@@ -177,4 +187,4 @@ class BB_REST {
 	}
 }
 
-BB_REST::register();
+BotsBrief_REST::register();

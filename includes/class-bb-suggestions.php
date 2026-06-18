@@ -12,7 +12,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-class BB_Suggestions {
+class BotsBrief_Suggestions {
 
 	/**
 	 * @return array{what:string,why:string,how:string}|null

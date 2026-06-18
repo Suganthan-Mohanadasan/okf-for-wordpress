@@ -11,24 +11,24 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-class BB_WebMCP {
+class BotsBrief_WebMCP {
 
 	public static function register() {
 		add_action( 'wp_enqueue_scripts', array( __CLASS__, 'enqueue' ) );
 	}
 
 	public static function enqueue() {
-		$s = okfwp_get_settings();
+		$s = botsbrief_get_settings();
 		if ( empty( $s['enable_webmcp'] ) ) {
 			return;
 		}
-		$file = OKFWP_DIR . 'assets/webmcp-bridge.js';
+		$file = BOTSBRIEF_DIR . 'assets/webmcp-bridge.js';
 		if ( ! file_exists( $file ) ) {
 			return;
 		}
 		wp_enqueue_script(
 			'botsbrief-webmcp',
-			plugins_url( 'assets/webmcp-bridge.js', OKFWP_PLUGIN_FILE ),
+			plugins_url( 'assets/webmcp-bridge.js', BOTSBRIEF_PLUGIN_FILE ),
 			array(),
 			(string) filemtime( $file ),
 			true
@@ -36,4 +36,4 @@ class BB_WebMCP {
 	}
 }
 
-BB_WebMCP::register();
+BotsBrief_WebMCP::register();

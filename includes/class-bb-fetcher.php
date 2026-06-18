@@ -12,7 +12,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-class BB_Fetcher {
+class BotsBrief_Fetcher {
 
 	/** A realistic, current GPTBot UA. Configurable later via settings. */
 	const DEFAULT_UA = 'Mozilla/5.0 (compatible; GPTBot/1.1; +https://openai.com/gptbot)';

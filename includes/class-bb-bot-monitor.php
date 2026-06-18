@@ -16,7 +16,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-class BB_Bot_Monitor {
+class BotsBrief_Bot_Monitor {
 
 	const DB_VERSION  = '1';
 	const OPT_VERSION = 'botsbrief_db_version';
@@ -77,6 +77,7 @@ class BB_Bot_Monitor {
 		}
 		$uri = isset( $_SERVER['REQUEST_URI'] ) ? esc_url_raw( wp_unslash( $_SERVER['REQUEST_URI'] ) ) : '';
 		global $wpdb;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- writing one row to the plugin's own activity table on a bot hit.
 		$wpdb->insert(
 			self::table(),
 			array(
@@ -103,6 +104,7 @@ class BB_Bot_Monitor {
 	public static function prune() {
 		global $wpdb;
 		$cutoff = gmdate( 'Y-m-d H:i:s', time() - ( self::RETAIN_DAYS * DAY_IN_SECONDS ) );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- pruning the plugin's own activity table; a scheduled write, not cacheable.
 		$wpdb->query( $wpdb->prepare( 'DELETE FROM ' . self::table() . ' WHERE hit_at < %s', $cutoff ) );
 	}
 
@@ -115,6 +117,7 @@ class BB_Bot_Monitor {
 	public static function count_since( $days ) {
 		global $wpdb;
 		$table = self::table();
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- reading the plugin's own activity table for the admin dashboard; time-windowed, not cacheable.
 		return (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$table} WHERE hit_at >= %s", self::since( $days ) ) );
 	}
 
@@ -122,6 +125,7 @@ class BB_Bot_Monitor {
 	public static function per_agent( $days = 30 ) {
 		global $wpdb;
 		$table = self::table();
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- reading the plugin's own activity table for the admin dashboard; time-windowed, not cacheable.
 		$rows  = $wpdb->get_results(
 			$wpdb->prepare(
 				"SELECT bot_slug, COUNT(*) AS hits, MIN(hit_at) AS first_seen, MAX(hit_at) AS last_seen
@@ -153,6 +157,7 @@ class BB_Bot_Monitor {
 	public static function timeseries( $days = 30 ) {
 		global $wpdb;
 		$table = self::table();
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- reading the plugin's own activity table for the admin dashboard; time-windowed, not cacheable.
 		$rows  = $wpdb->get_results(
 			$wpdb->prepare(
 				"SELECT DATE(hit_at) AS d, COUNT(*) AS c FROM {$table} WHERE hit_at >= %s GROUP BY DATE(hit_at)",
@@ -175,6 +180,7 @@ class BB_Bot_Monitor {
 	public static function top_pages( $days = 30, $limit = 10 ) {
 		global $wpdb;
 		$table = self::table();
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- reading the plugin's own activity table for the admin dashboard; time-windowed, not cacheable.
 		$rows  = $wpdb->get_results(
 			$wpdb->prepare(
 				"SELECT request_uri AS uri, COUNT(*) AS hits FROM {$table} WHERE hit_at >= %s
@@ -224,4 +230,4 @@ class BB_Bot_Monitor {
 	}
 }
 
-BB_Bot_Monitor::register();
+BotsBrief_Bot_Monitor::register();

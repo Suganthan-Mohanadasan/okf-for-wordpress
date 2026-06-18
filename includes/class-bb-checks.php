@@ -12,7 +12,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-class BB_Checks {
+class BotsBrief_Checks {
 
 	/* ---------------- Machine Readability ---------------- */
 
@@ -20,7 +20,7 @@ class BB_Checks {
 		if ( empty( $ctx['expected_text'] ) ) {
 			return self::r( 'na', 'Not a single post or page URL, so there is no stored text to compare against.' );
 		}
-		$cov = BB_Fetcher::coverage( $ctx['expected_text'], $ctx['a']['main_text'] );
+		$cov = BotsBrief_Fetcher::coverage( $ctx['expected_text'], $ctx['a']['main_text'] );
 		$pct = (int) round( $cov * 100 );
 		if ( $cov >= 0.90 ) {
 			return self::r( 'pass', "{$pct}% of this page's text is in the server HTML, so crawlers can read it without running JavaScript." );
@@ -103,7 +103,7 @@ class BB_Checks {
 	}
 
 	public static function content_depth( $ctx ) {
-		$wc = BB_Fetcher::word_count( $ctx['a']['main_text'] );
+		$wc = BotsBrief_Fetcher::word_count( $ctx['a']['main_text'] );
 		if ( $wc >= 300 ) {
 			return self::r( 'pass', "Around {$wc} words of main content, enough for an AI system to understand and quote." );
 		}
@@ -123,7 +123,7 @@ class BB_Checks {
 		$blocked = array();
 		$bots    = botsbrief_ai_bots();
 		foreach ( $bots as $bot ) {
-			if ( BB_Fetcher::robots_blocks_root( $robots, $bot['ua_token'] ) ) {
+			if ( BotsBrief_Fetcher::robots_blocks_root( $robots, $bot['ua_token'] ) ) {
 				$blocked[] = $bot['label'];
 			}
 		}
@@ -170,7 +170,7 @@ class BB_Checks {
 	/* ---------------- Answer Readiness ---------------- */
 
 	public static function answer_first( $ctx ) {
-		$wc = BB_Fetcher::word_count( $ctx['a']['first_para'] );
+		$wc = BotsBrief_Fetcher::word_count( $ctx['a']['first_para'] );
 		if ( 0 === $wc ) {
 			return self::r( 'fail', 'The page does not open with a paragraph, so there is no direct answer for an AI system to lift.' );
 		}
@@ -274,7 +274,7 @@ class BB_Checks {
 	/* ---------------- Grounding Readiness (based on Dan Petrovic's grounding research, Dejan.ai) ---------------- */
 
 	public static function answer_first_150( $ctx ) {
-		$wc = BB_Fetcher::word_count( $ctx['a']['first_para'] );
+		$wc = BotsBrief_Fetcher::word_count( $ctx['a']['first_para'] );
 		if ( 0 === $wc ) {
 			return self::r( 'fail', 'No opening paragraph, so there is no answer in the lead for an AI model to extract.' );
 		}

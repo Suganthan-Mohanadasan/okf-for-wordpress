@@ -12,7 +12,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-class BB_Scan {
+class BotsBrief_Scan {
 
 	const META_SCORE  = '_botsbrief_score';
 	const META_LETTER = '_botsbrief_letter';
@@ -54,7 +54,7 @@ class BB_Scan {
 
 	/** The post types the grade scans (its own setting, separate from the OKF bundle). */
 	public static function grade_post_types() {
-		$s = okfwp_get_settings();
+		$s = botsbrief_get_settings();
 		return ! empty( $s['grade_post_types'] ) ? (array) $s['grade_post_types'] : array( 'post', 'page' );
 	}
 
@@ -82,7 +82,7 @@ class BB_Scan {
 			return null;
 		}
 		$html   = apply_filters( 'the_content', $post->post_content );
-		$res    = ( new BB_Grader() )->grade_html( $html, wp_strip_all_tags( $html ) );
+		$res    = ( new BotsBrief_Grader() )->grade_html( $html, wp_strip_all_tags( $html ) );
 		$score  = isset( $res['score'] ) && null !== $res['score'] ? (int) $res['score'] : null;
 		$letter = isset( $res['letter'] ) ? (string) $res['letter'] : '';
 		update_post_meta( $id, self::META_SCORE, null === $score ? '' : $score );
@@ -195,4 +195,4 @@ class BB_Scan {
 	}
 }
 
-BB_Scan::register();
+BotsBrief_Scan::register();

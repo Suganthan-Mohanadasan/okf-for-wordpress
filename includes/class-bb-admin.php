@@ -14,9 +14,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-class BB_Admin {
+class BotsBrief_Admin {
 
-	const PARENT = 'okf-for-wordpress';
+	const PARENT = 'botsbrief';
 
 	/** slug => page hook suffix, captured at menu registration for asset routing. */
 	private static $hooks = array();
@@ -34,9 +34,9 @@ class BB_Admin {
 	/** Legacy PHP-rendered pages (the OKF-era features), re-slotted under the new IA. */
 	public static function legacy_pages() {
 		return array(
-			'botsbrief-link-audit'   => array( 'title' => 'BotsBrief Link Audit', 'menu' => 'Link Audit', 'cb' => 'okfwp_render_audit_page' ),
-			'botsbrief-experimental' => array( 'title' => 'BotsBrief Experimental', 'menu' => 'Experimental', 'cb' => 'okfwp_render_experimental_page' ),
-			'okf-settings'           => array( 'title' => 'BotsBrief Settings', 'menu' => 'Settings', 'cb' => 'okfwp_render_settings_page' ),
+			'botsbrief-link-audit'   => array( 'title' => 'BotsBrief Link Audit', 'menu' => 'Link Audit', 'cb' => 'botsbrief_render_audit_page' ),
+			'botsbrief-experimental' => array( 'title' => 'BotsBrief Experimental', 'menu' => 'Experimental', 'cb' => 'botsbrief_render_experimental_page' ),
+			'botsbrief-settings'           => array( 'title' => 'BotsBrief Settings', 'menu' => 'Settings', 'cb' => 'botsbrief_render_settings_page' ),
 		);
 	}
 
@@ -88,32 +88,32 @@ class BB_Admin {
 			return;
 		}
 		// Legacy page: the v1.3 admin CSS, plus the graph script on the Tools page.
-		wp_register_style( 'okfwp-admin', false, array(), OKFWP_VERSION );
-		wp_enqueue_style( 'okfwp-admin' );
-		wp_add_inline_style( 'okfwp-admin', okfwp_admin_css() );
+		wp_register_style( 'botsbrief-admin', false, array(), BOTSBRIEF_VERSION );
+		wp_enqueue_style( 'botsbrief-admin' );
+		wp_add_inline_style( 'botsbrief-admin', botsbrief_admin_css() );
 
 		if ( 'botsbrief-experimental' === $slug ) {
-			$store = get_option( 'okfwp_bundle' );
+			$store = get_option( 'botsbrief_bundle' );
 			$graph = ( is_array( $store ) && isset( $store['graph'] ) ) ? $store['graph'] : array( 'nodes' => array(), 'edges' => array() );
-			$built = okfwp_graph_build( $graph );
+			$built = botsbrief_graph_build( $graph );
 			$json  = wp_json_encode( $built['payload'], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT );
 
-			wp_register_script( 'okfwp-graph', false, array(), OKFWP_VERSION, true );
-			wp_enqueue_script( 'okfwp-graph' );
-			wp_add_inline_script( 'okfwp-graph', 'window.OKFWP_GRAPH=' . $json . ';', 'before' );
-			wp_add_inline_script( 'okfwp-graph', okfwp_graph_js() );
+			wp_register_script( 'botsbrief-graph', false, array(), BOTSBRIEF_VERSION, true );
+			wp_enqueue_script( 'botsbrief-graph' );
+			wp_add_inline_script( 'botsbrief-graph', 'window.BOTSBRIEF_GRAPH=' . $json . ';', 'before' );
+			wp_add_inline_script( 'botsbrief-graph', botsbrief_graph_js() );
 		}
 	}
 
 	/** Enqueue the SPA bundle and tell it the view, REST root, nonce, and target URL. */
 	private static function enqueue_spa( $view ) {
-		$file = OKFWP_DIR . 'build/botsbrief-admin.js';
+		$file = BOTSBRIEF_DIR . 'build/botsbrief-admin.js';
 		if ( ! file_exists( $file ) ) {
 			return;
 		}
 		wp_enqueue_script(
 			'botsbrief-admin',
-			plugins_url( 'build/botsbrief-admin.js', OKFWP_PLUGIN_FILE ),
+			plugins_url( 'build/botsbrief-admin.js', BOTSBRIEF_PLUGIN_FILE ),
 			array(),
 			(string) filemtime( $file ),
 			true
@@ -126,10 +126,10 @@ class BB_Admin {
 				'rest'    => esc_url_raw( rest_url( 'botsbrief/v1' ) ),
 				'nonce'   => wp_create_nonce( 'wp_rest' ),
 				'target'  => home_url( '/' ),
-				'version' => 'v' . OKFWP_VERSION,
+				'version' => 'v' . BOTSBRIEF_VERSION,
 			)
 		);
 	}
 }
 
-BB_Admin::register();
+BotsBrief_Admin::register();

@@ -1,10 +1,10 @@
 <?php
 /**
  * Layer 2, Retrieve: serve any published post or page as clean Markdown, via a
- * `?bb_md=1` query var and `Accept: text/markdown` content negotiation, and
+ * `?botsbrief_md=1` query var and `Accept: text/markdown` content negotiation, and
  * advertise it. Also holds the read-only content tool helpers shared with the
  * agent layer (search posts, get a post's Markdown). Reuses the v1.3 Markdown
- * engine (okfwp_html_to_markdown + the frontmatter/description helpers).
+ * engine (botsbrief_html_to_markdown + the frontmatter/description helpers).
  *
  * @package BotsBrief
  */
@@ -13,7 +13,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-class BB_Retrieve {
+class BotsBrief_Retrieve {
 
 	public static function register() {
 		add_filter( 'query_vars', array( __CLASS__, 'query_vars' ) );
@@ -24,12 +24,12 @@ class BB_Retrieve {
 	}
 
 	private static function enabled() {
-		$s = okfwp_get_settings();
+		$s = botsbrief_get_settings();
 		return ! empty( $s['enable_markdown'] );
 	}
 
 	public static function query_vars( $vars ) {
-		$vars[] = 'bb_md';
+		$vars[] = 'botsbrief_md';
 		return $vars;
 	}
 
@@ -43,13 +43,13 @@ class BB_Retrieve {
 	public static function post_markdown( $post ) {
 		$title = get_the_title( $post );
 		$url   = get_permalink( $post );
-		$desc  = okfwp_description( $post );
-		$tags  = okfwp_tags( $post );
+		$desc  = botsbrief_description( $post );
+		$tags  = botsbrief_tags( $post );
 		$ts    = get_post_time( 'c', true, $post );
 		$type  = ( 'page' === $post->post_type ) ? 'page' : 'article';
-		$fm    = okfwp_frontmatter( $type, $title, $desc, $url, $tags, $ts );
+		$fm    = botsbrief_frontmatter( $type, $title, $desc, $url, $tags, $ts );
 		$html  = apply_filters( 'the_content', $post->post_content );
-		$body  = okfwp_html_to_markdown( $html );
+		$body  = botsbrief_html_to_markdown( $html );
 		return $fm . "\n\n# " . $title . "\n\n" . $body . "\n";
 	}
 
@@ -58,7 +58,7 @@ class BB_Retrieve {
 		if ( ! self::enabled() || ! is_singular() ) {
 			return;
 		}
-		$wants = get_query_var( 'bb_md' ) || self::accept_markdown();
+		$wants = get_query_var( 'botsbrief_md' ) || self::accept_markdown();
 		if ( ! $wants ) {
 			return;
 		}
@@ -77,20 +77,20 @@ class BB_Retrieve {
 
 	/** RFC 8288 Link header advertising the markdown alternate on the HTML response. */
 	public static function advertise_header() {
-		if ( headers_sent() || ! self::enabled() || ! is_singular() || get_query_var( 'bb_md' ) ) {
+		if ( headers_sent() || ! self::enabled() || ! is_singular() || get_query_var( 'botsbrief_md' ) ) {
 			return;
 		}
-		$url = add_query_arg( 'bb_md', '1', get_permalink() );
+		$url = add_query_arg( 'botsbrief_md', '1', get_permalink() );
 		header( 'Link: <' . esc_url_raw( $url ) . '>; rel="alternate"; type="text/markdown"', false );
 		header( 'Vary: Accept', false );
 	}
 
 	/** <link rel="alternate"> hint in the head. */
 	public static function advertise_head() {
-		if ( ! self::enabled() || ! is_singular() || get_query_var( 'bb_md' ) ) {
+		if ( ! self::enabled() || ! is_singular() || get_query_var( 'botsbrief_md' ) ) {
 			return;
 		}
-		$url = add_query_arg( 'bb_md', '1', get_permalink() );
+		$url = add_query_arg( 'botsbrief_md', '1', get_permalink() );
 		echo '<link rel="alternate" type="text/markdown" href="' . esc_url( $url ) . '">' . "\n";
 	}
 
@@ -131,4 +131,4 @@ class BB_Retrieve {
 	}
 }
 
-BB_Retrieve::register();
+BotsBrief_Retrieve::register();
