@@ -36,6 +36,31 @@
   --mantine-primary-color-light-hover: #dbe6f4;
   --mantine-primary-color-light-color: #244e84;
 
+  /* brand variant vars (custom colour: the provider generates these at runtime
+     and they don't cross the shadow boundary, so pin them for light/filled). */
+  --mantine-color-brand-text: #2c5e9c;
+  --mantine-color-brand-filled: #2c5e9c;
+  --mantine-color-brand-filled-hover: #244e84;
+  --mantine-color-brand-light: rgba(44, 94, 156, 0.10);
+  --mantine-color-brand-light-hover: rgba(44, 94, 156, 0.15);
+  --mantine-color-brand-light-color: #2c5e9c;
+  --mantine-color-brand-outline: #2c5e9c;
+  --mantine-color-brand-outline-hover: rgba(44, 94, 156, 0.05);
+
+  /* default-colour variant vars used in the shadow (purpose pills, alerts) —
+     pinned for the same shadow-boundary reason. */
+  --mantine-color-green-light: rgba(22, 163, 74, 0.10);
+  --mantine-color-green-light-hover: rgba(22, 163, 74, 0.16);
+  --mantine-color-green-light-color: #16a34a;
+  --mantine-color-orange-light: rgba(180, 83, 9, 0.10);
+  --mantine-color-orange-light-hover: rgba(180, 83, 9, 0.16);
+  --mantine-color-orange-light-color: #b45309;
+  --mantine-color-yellow-light: rgba(180, 83, 9, 0.10);
+  --mantine-color-yellow-light-color: #b45309;
+  --mantine-color-gray-light: rgba(91, 101, 115, 0.10);
+  --mantine-color-gray-light-hover: rgba(91, 101, 115, 0.16);
+  --mantine-color-gray-light-color: #5b6573;
+
   /* --- BotsBrief extras Mantine does not model --- */
   --bb-ink: #0f1115;
   --bb-ink-soft: #1b2230;
@@ -73,7 +98,28 @@
   --bb-band: linear-gradient(135deg, #2c5e9c, #244e84);
 }
 
-/* Display headings: tight tracking per the spec. */
+/* Display headings: tight tracking. */
 :host .mantine-Title-root {
   letter-spacing: -0.02em;
 }
+
+/* Richer surfaces (bypassing the flat spec, keeping the blue palette). */
+:host .bb-lift {
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+}
+:host .bb-lift:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--mantine-shadow-md);
+}
+
+/* The one bold gradient surface: the agent band and the score hero accent. */
+:host .bb-band {
+  background: linear-gradient(135deg, #2c5e9c 0%, #244e84 100%);
+  color: #fff;
+}
+
+/* A soft blue wash for hero panels. */
+:host .bb-wash {
+  background: radial-gradient(900px 320px at 88% -30%, #eef3fa 0%, transparent 70%), #ffffff;
+}
+

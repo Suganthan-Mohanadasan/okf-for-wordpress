@@ -49,8 +49,18 @@ export const theme = createTheme({
       h4: { fontSize: rem(15), lineHeight: "1.4", fontWeight: "700" },
     },
   },
+  // The brand gradient (accent → accent-strong), used on icons, CTAs, and the
+  // agent band. Softer, blue-tinted shadows give cards real depth.
+  defaultGradient: { from: "brand.4", to: "brand.7", deg: 135 },
+  shadows: {
+    xs: "0 1px 2px rgba(15,17,21,0.05)",
+    sm: "0 1px 2px rgba(15,17,21,0.04), 0 6px 16px -8px rgba(24,36,44,0.16)",
+    md: "0 6px 14px -6px rgba(24,36,44,0.14), 0 14px 32px -12px rgba(24,36,44,0.20)",
+    lg: "0 12px 28px -8px rgba(24,36,44,0.22)",
+  },
   components: {
-    // Buttons read tighter in the spec (9px); the rest of the system is 13px.
     Button: { defaultProps: { radius: "sm" } },
+    Card: { defaultProps: { radius: "md", shadow: "sm", withBorder: true } },
+    Paper: { defaultProps: { radius: "md" } },
   },
 })
