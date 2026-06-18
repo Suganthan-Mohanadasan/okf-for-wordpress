@@ -41,6 +41,11 @@ require_once OKFWP_DIR . 'includes/class-bb-fetcher.php';
 require_once OKFWP_DIR . 'includes/class-bb-checks.php';
 require_once OKFWP_DIR . 'includes/class-bb-suggestions.php';
 require_once OKFWP_DIR . 'includes/class-bb-grader.php';
+// v2 Layer 2 (Retrieve) + Layer 3 (Act): markdown endpoints, abilities, the MCP
+// server, and the WebMCP beta. Loaded before REST, which reads their state.
+require_once OKFWP_DIR . 'includes/class-bb-retrieve.php';
+require_once OKFWP_DIR . 'includes/class-bb-agent.php';
+require_once OKFWP_DIR . 'includes/class-bb-webmcp.php';
 require_once OKFWP_DIR . 'includes/class-bb-rest.php';
 require_once OKFWP_DIR . 'includes/class-bb-bot-monitor.php';
 if ( is_admin() ) {

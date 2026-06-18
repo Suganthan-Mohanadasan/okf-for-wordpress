@@ -29,6 +29,9 @@ function okfwp_default_settings() {
 		'bundle_title' => '',
 		'bundle_desc'  => '',
 		'graph_cap'    => 150,
+		'enable_markdown' => 0,
+		'enable_mcp'      => 0,
+		'enable_webmcp'   => 0,
 	);
 }
 
@@ -79,7 +82,9 @@ function okfwp_render_settings_page() {
 			'bundle_desc'  => sanitize_text_field( wp_unslash( isset( $_POST['bundle_desc'] ) ? $_POST['bundle_desc'] : '' ) ),
 			'graph_cap'    => max( 10, min( 1000, isset( $_POST['graph_cap'] ) ? absint( wp_unslash( $_POST['graph_cap'] ) ) : 150 ) ),
 		);
-		update_option( 'okfwp_settings', $settings );
+		// Merge over current settings so the agent toggles (saved from the Agent
+		// page) are not wiped when the OKF form is saved.
+		update_option( 'okfwp_settings', array_merge( okfwp_get_settings(), $settings ) );
 		okfwp_store_bundle();
 		$saved = true;
 	}

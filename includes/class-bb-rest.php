@@ -79,6 +79,56 @@ class BB_REST {
 				},
 			)
 		);
+
+		// Agent capabilities: state + toggle (Layer 3 enable, not grade).
+		register_rest_route(
+			self::NS,
+			'/agent',
+			array(
+				array(
+					'methods'             => 'GET',
+					'permission_callback' => function () {
+						return current_user_can( 'manage_options' );
+					},
+					'callback'            => array( __CLASS__, 'agent_state' ),
+				),
+				array(
+					'methods'             => 'POST',
+					'permission_callback' => function () {
+						return current_user_can( 'manage_options' );
+					},
+					'args'                => array(
+						'key'     => array( 'type' => 'string', 'required' => true ),
+						'enabled' => array( 'type' => 'boolean', 'required' => true ),
+					),
+					'callback'            => array( __CLASS__, 'agent_toggle' ),
+				),
+			)
+		);
+	}
+
+	public static function agent_state() {
+		return array(
+			'capabilities' => BB_Agent::capabilities(),
+			'mcp_url'      => BB_Agent::mcp_url(),
+		);
+	}
+
+	public static function agent_toggle( $req ) {
+		$map = array(
+			'markdown' => 'enable_markdown',
+			'mcp'      => 'enable_mcp',
+			'llms_txt' => 'serve_llms_txt',
+			'webmcp'   => 'enable_webmcp',
+		);
+		$key = (string) $req->get_param( 'key' );
+		if ( ! isset( $map[ $key ] ) ) {
+			return new WP_Error( 'bb_bad_key', 'Unknown capability.', array( 'status' => 400 ) );
+		}
+		$settings                 = okfwp_get_settings();
+		$settings[ $map[ $key ] ] = $req->get_param( 'enabled' ) ? 1 : 0;
+		update_option( 'okfwp_settings', $settings );
+		return self::agent_state();
 	}
 
 	public static function grade( $req ) {
