@@ -86,7 +86,7 @@ export function BotActivity({ data }: { data: BotData }) {
         <StatCard icon={Activity} label="Last 7 days" value={data.total_7} sub="crawler hits" />
         <StatCard icon={CalendarDays} label="Last 30 days" value={data.total_30} sub="crawler hits" />
         <StatCard icon={Bot} label="AI agents" value={data.distinct_agents} sub="reading your site" />
-        <StatCard icon={Crown} label="Busiest" value={data.busiest ? data.busiest.label : "none yet"} sub="most active agent" />
+        <StatCard icon={Crown} label="Busiest" value={data.busiest ? data.busiest.label : "none yet"} sub="most active agent" compact />
       </SimpleGrid>
 
       {data.caching && (

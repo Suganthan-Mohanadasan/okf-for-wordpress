@@ -79,7 +79,7 @@ export function Dashboard({ bots, scan }: { bots: BotData; scan: ScanData | null
       <SimpleGrid cols={{ base: 1, md: 3 }} spacing="md">
         <StatCard icon={Activity} label="Crawler hits" value={bots.total_7} sub="last 7 days" />
         <StatCard icon={Bot} label="AI agents" value={bots.distinct_agents} sub="reading your site" />
-        <StatCard icon={Crown} label="Busiest" value={bots.busiest ? bots.busiest.label : "none yet"} sub="most active agent" />
+        <StatCard icon={Crown} label="Busiest" value={bots.busiest ? bots.busiest.label : "none yet"} sub="most active agent" compact />
       </SimpleGrid>
 
       <Card shadow="sm" p="lg">
