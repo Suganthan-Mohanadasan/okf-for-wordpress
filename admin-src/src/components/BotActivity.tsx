@@ -1,4 +1,5 @@
-import { Alert, Badge, Card, Group, SimpleGrid, Stack, Table, Text, ThemeIcon } from "@mantine/core"
+import { useState } from "react"
+import { Alert, Badge, Card, Group, Pagination, SimpleGrid, Stack, Table, Text, ThemeIcon } from "@mantine/core"
 import { Activity, Bot, CalendarDays, Crown, TriangleAlert } from "lucide-react"
 import { StatCard } from "@/components/brand/StatCard"
 
@@ -17,6 +18,7 @@ export type Agent = {
   first_seen: string | null
   last_seen: string | null
 }
+export type Hit = { slug: string; label: string; purpose: string; uri: string; at: string }
 export type BotData = {
   range: number
   total_7: number
@@ -27,17 +29,19 @@ export type BotData = {
   agents: Agent[]
   timeseries: { date: string; total: number }[]
   top_pages: { uri: string; hits: number }[]
+  recent: Hit[]
 }
 
+// "2026-06-18 07:45:00" -> "2026-06-18 07:45" (single line, UTC).
 function fmt(s: string | null): string {
-  if (!s) return "not yet"
-  return s.replace("T", " ").slice(0, 16) + " UTC"
+  if (!s) return "—"
+  return s.replace("T", " ").slice(0, 16)
 }
 
 function PurposePill({ purpose }: { purpose: string }) {
   const p = PURPOSE[purpose] ?? PURPOSE.unknown
   return (
-    <Badge variant="light" color={p.color} radius="sm">
+    <Badge variant="light" color={p.color} radius="sm" size="sm">
       {p.label}
     </Badge>
   )
@@ -79,7 +83,14 @@ function ActivityChart({ series }: { series: { date: string; total: number }[] }
   )
 }
 
+const PER_PAGE = 10
+
 export function BotActivity({ data }: { data: BotData }) {
+  const [page, setPage] = useState(1)
+  const recent = data.recent ?? []
+  const pageCount = Math.max(1, Math.ceil(recent.length / PER_PAGE))
+  const shown = recent.slice((page - 1) * PER_PAGE, page * PER_PAGE)
+
   return (
     <Stack gap="lg">
       <SimpleGrid cols={{ base: 2, md: 4 }} spacing="md">
@@ -120,50 +131,128 @@ export function BotActivity({ data }: { data: BotData }) {
             No AI crawler hits recorded yet.
           </Text>
         ) : (
-          <Stack gap={0}>
-            {data.agents.map((a, i) => (
-              <Group
-                key={a.slug}
-                gap="sm"
-                wrap="nowrap"
-                py="sm"
-                style={i ? { borderTop: "1px solid var(--bb-border)" } : undefined}
-              >
-                <ThemeIcon size={34} radius="md" variant="light" color={(PURPOSE[a.purpose] ?? PURPOSE.unknown).color}>
-                  <Bot size={17} strokeWidth={2} />
-                </ThemeIcon>
-                <Text size="sm" fw={500} lineClamp={1} style={{ flex: 1, color: "var(--bb-ink)" }}>
-                  {a.label}
-                </Text>
-                <PurposePill purpose={a.purpose} />
-                <Text size="xs" c="dimmed" style={{ width: 150, textAlign: "right" }} visibleFrom="sm">
-                  last {fmt(a.last_seen)}
-                </Text>
-                <Text size="sm" fw={800} style={{ width: 48, textAlign: "right", color: "var(--bb-accent)" }}>
-                  {a.hits}
-                </Text>
-              </Group>
-            ))}
-          </Stack>
+          <Table.ScrollContainer minWidth={460}>
+            <Table verticalSpacing="sm" horizontalSpacing="md" highlightOnHover>
+              <Table.Thead>
+                <Table.Tr>
+                  <Table.Th>Agent</Table.Th>
+                  <Table.Th w={110}>Type</Table.Th>
+                  <Table.Th w={150}>Last seen (UTC)</Table.Th>
+                  <Table.Th w={70} ta="right">
+                    Hits
+                  </Table.Th>
+                </Table.Tr>
+              </Table.Thead>
+              <Table.Tbody>
+                {data.agents.map((a) => (
+                  <Table.Tr key={a.slug}>
+                    <Table.Td>
+                      <Group gap="sm" wrap="nowrap">
+                        <ThemeIcon size={30} radius="md" variant="light" color={(PURPOSE[a.purpose] ?? PURPOSE.unknown).color}>
+                          <Bot size={15} strokeWidth={2} />
+                        </ThemeIcon>
+                        <Text size="sm" fw={500} lineClamp={1} style={{ color: "var(--bb-ink)" }}>
+                          {a.label}
+                        </Text>
+                      </Group>
+                    </Table.Td>
+                    <Table.Td>
+                      <PurposePill purpose={a.purpose} />
+                    </Table.Td>
+                    <Table.Td>
+                      <Text size="sm" c="dimmed" style={{ whiteSpace: "nowrap" }}>
+                        {fmt(a.last_seen)}
+                      </Text>
+                    </Table.Td>
+                    <Table.Td ta="right">
+                      <Text size="sm" fw={800} style={{ color: "var(--bb-accent)" }}>
+                        {a.hits}
+                      </Text>
+                    </Table.Td>
+                  </Table.Tr>
+                ))}
+              </Table.Tbody>
+            </Table>
+          </Table.ScrollContainer>
         )}
       </Card>
+
+      {recent.length > 0 && (
+        <Card shadow="sm" p="lg">
+          <Text fw={700} mb="sm" style={{ color: "var(--bb-ink)" }}>
+            Recent activity
+          </Text>
+          <Table.ScrollContainer minWidth={520}>
+            <Table verticalSpacing="xs" horizontalSpacing="md" highlightOnHover>
+              <Table.Thead>
+                <Table.Tr>
+                  <Table.Th w={150}>Time (UTC)</Table.Th>
+                  <Table.Th>Agent</Table.Th>
+                  <Table.Th w={116}>Type</Table.Th>
+                  <Table.Th>Page</Table.Th>
+                </Table.Tr>
+              </Table.Thead>
+              <Table.Tbody>
+                {shown.map((h, i) => (
+                  <Table.Tr key={h.at + h.uri + i}>
+                    <Table.Td>
+                      <Text size="xs" c="dimmed" ff="monospace" style={{ whiteSpace: "nowrap" }}>
+                        {fmt(h.at)}
+                      </Text>
+                    </Table.Td>
+                    <Table.Td>
+                      <Text size="sm" fw={500} lineClamp={1} style={{ color: "var(--bb-ink)" }}>
+                        {h.label}
+                      </Text>
+                    </Table.Td>
+                    <Table.Td>
+                      <PurposePill purpose={h.purpose} />
+                    </Table.Td>
+                    <Table.Td>
+                      <Text size="sm" c="dimmed" lineClamp={1}>
+                        {h.uri}
+                      </Text>
+                    </Table.Td>
+                  </Table.Tr>
+                ))}
+              </Table.Tbody>
+            </Table>
+          </Table.ScrollContainer>
+          {pageCount > 1 && (
+            <Group justify="space-between" mt="md">
+              <Text size="xs" c="dimmed">
+                {recent.length} most recent hits
+              </Text>
+              <Pagination total={pageCount} value={page} onChange={setPage} size="sm" radius="sm" color="brand" />
+            </Group>
+          )}
+        </Card>
+      )}
 
       {data.top_pages.length > 0 && (
         <Card shadow="sm" p="lg">
           <Text fw={700} mb="sm" style={{ color: "var(--bb-ink)" }}>
             Most crawled pages
           </Text>
-          <Table verticalSpacing="xs" horizontalSpacing={0}>
+          <Table verticalSpacing="xs" horizontalSpacing="md" highlightOnHover>
+            <Table.Thead>
+              <Table.Tr>
+                <Table.Th>Page</Table.Th>
+                <Table.Th w={70} ta="right">
+                  Hits
+                </Table.Th>
+              </Table.Tr>
+            </Table.Thead>
             <Table.Tbody>
-              {data.top_pages.map((p, i) => (
+              {data.top_pages.slice(0, 10).map((p, i) => (
                 <Table.Tr key={p.uri + i}>
                   <Table.Td>
                     <Text size="sm" lineClamp={1} style={{ color: "var(--bb-ink)" }}>
                       {p.uri}
                     </Text>
                   </Table.Td>
-                  <Table.Td width={50}>
-                    <Text size="sm" fw={800} ta="right" style={{ color: "var(--bb-accent)" }}>
+                  <Table.Td ta="right">
+                    <Text size="sm" fw={800} style={{ color: "var(--bb-accent)" }}>
                       {p.hits}
                     </Text>
                   </Table.Td>

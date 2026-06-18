@@ -44,9 +44,11 @@ export function App() {
     !cfg && typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("view") : null
   const raw = cfg?.view ?? devView ?? "dashboard"
   const view: View = (VIEWS as string[]).includes(raw) ? (raw as View) : "dashboard"
+  const pageUrl = (slug: string) =>
+    typeof window !== "undefined" ? `${window.location.pathname}?page=${slug}` : "#"
 
   const needBots = view === "dashboard" || view === "bots"
-  const needAgent = view === "agent"
+  const needAgent = view === "agent" || view === "dashboard"
   const needScan = view === "dashboard" || view === "grade"
 
   const [bots, setBots] = useState<BotData | null>(cfg ? null : botsFixture)
@@ -130,9 +132,17 @@ export function App() {
         </Group>
       )
     if (view === "grade") return <GradeOverview scan={scan} onScan={runScan} scanning={scanning} />
-    if (view === "agent") return <Agent data={agent!} onToggle={toggle} busy={busy} />
+    if (view === "agent") return <Agent data={agent!} onToggle={toggle} busy={busy} home={cfg?.target ?? "/"} />
     if (view === "bots") return <BotActivity data={bots!} />
-    return <Dashboard bots={bots!} scan={scan} />
+    return (
+      <Dashboard
+        bots={bots!}
+        scan={scan}
+        agent={agent}
+        gradeUrl={pageUrl("botsbrief-grade")}
+        agentUrl={pageUrl("botsbrief-agent")}
+      />
+    )
   }
 
   return (

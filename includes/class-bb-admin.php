@@ -34,9 +34,9 @@ class BotsBrief_Admin {
 	/** Legacy PHP-rendered pages (the OKF-era features), re-slotted under the new IA. */
 	public static function legacy_pages() {
 		return array(
-			'botsbrief-link-audit'   => array( 'title' => 'BotsBrief Link Audit', 'menu' => 'Link Audit', 'cb' => 'botsbrief_render_audit_page' ),
 			'botsbrief-experimental' => array( 'title' => 'BotsBrief Experimental', 'menu' => 'Experimental', 'cb' => 'botsbrief_render_experimental_page' ),
-			'botsbrief-settings'           => array( 'title' => 'BotsBrief Settings', 'menu' => 'Settings', 'cb' => 'botsbrief_render_settings_page' ),
+			'botsbrief-link-audit'   => array( 'title' => 'BotsBrief Knowledge Graph', 'menu' => 'Knowledge Graph', 'cb' => 'botsbrief_render_audit_page' ),
+			'botsbrief-settings'     => array( 'title' => 'BotsBrief Settings', 'menu' => 'Settings', 'cb' => 'botsbrief_render_settings_page' ),
 		);
 	}
 

@@ -1,17 +1,31 @@
-import { Button, Card, Group, SimpleGrid, Stack, Text, ThemeIcon, Title } from "@mantine/core"
-import { Activity, ArrowRight, Bot, Crown, Gauge, Plug } from "lucide-react"
+import { Anchor, Button, Card, Group, SimpleGrid, Stack, Text, ThemeIcon, Title } from "@mantine/core"
+import { Activity, ArrowRight, Bot, Check, Crown, Gauge, Plug } from "lucide-react"
 import { ScoreRing } from "@/components/brand/ScoreRing"
 import { StatCard } from "@/components/brand/StatCard"
 import { bandHex, bandLetter, GRADE_BLURB } from "@/lib/status"
 import type { BotData } from "@/components/BotActivity"
 import type { ScanData } from "@/components/GradeOverview"
+import type { AgentData } from "@/components/Agent"
 
-const CAPABILITIES = ["Markdown endpoints", "MCP server", "llms.txt", "WebMCP (beta)", "Discovery files"]
-
-export function Dashboard({ bots, scan }: { bots: BotData; scan: ScanData | null }) {
+export function Dashboard({
+  bots,
+  scan,
+  agent,
+  gradeUrl,
+  agentUrl,
+}: {
+  bots: BotData
+  scan: ScanData | null
+  agent: AgentData | null
+  gradeUrl: string
+  agentUrl: string
+}) {
   const sum = scan?.summary
   const graded = !!sum && sum.scored > 0
   const letter = graded ? bandLetter(sum!.average) : "?"
+
+  const caps = agent?.capabilities ?? []
+  const enabledCount = caps.filter((c) => c.enabled).length
 
   return (
     <Stack gap="lg">
@@ -51,9 +65,9 @@ export function Dashboard({ bots, scan }: { bots: BotData; scan: ScanData | null
                   </Text>
                 </Group>
               )}
-              <Text size="xs" c="dimmed" mt={4}>
-                See every page, worst first, in the Grade tab. Each post is also graded live in the editor.
-              </Text>
+              <Anchor href={gradeUrl} size="sm" fw={600} mt={4} style={{ color: "var(--bb-accent)" }}>
+                See all {sum!.total} pages, worst first, in Grade →
+              </Anchor>
             </Stack>
           </SimpleGrid>
         ) : (
@@ -67,11 +81,14 @@ export function Dashboard({ bots, scan }: { bots: BotData; scan: ScanData | null
                   Your site's AI readiness
                 </Title>
                 <Text c="dimmed" size="sm" mt={4} style={{ maxWidth: "56ch" }}>
-                  Every post and page is graded live in the editor as you write it. Run a site scan from the Grade tab
-                  for a worst-first view of the whole site.
+                  Every post and page is graded live in the editor as you write it. Run a site scan from Grade for a
+                  worst-first view of the whole site.
                 </Text>
               </div>
             </Group>
+            <Button component="a" href={gradeUrl} variant="light" radius="sm" visibleFrom="sm">
+              Go to Grade
+            </Button>
           </Group>
         )}
       </Card>
@@ -83,34 +100,49 @@ export function Dashboard({ bots, scan }: { bots: BotData; scan: ScanData | null
       </SimpleGrid>
 
       <Card shadow="sm" p="lg">
-        <Group gap="xs" mb="md">
-          <ThemeIcon size={32} radius="md" variant="gradient" gradient={{ from: "brand.4", to: "brand.7", deg: 135 }}>
-            <Plug size={17} strokeWidth={2} />
-          </ThemeIcon>
-          <Text fw={700} style={{ color: "var(--bb-ink)" }}>
-            Agent capabilities
+        <Group justify="space-between" align="center" mb="md" wrap="nowrap">
+          <Group gap="xs">
+            <ThemeIcon size={32} radius="md" variant="gradient" gradient={{ from: "brand.4", to: "brand.7", deg: 135 }}>
+              <Plug size={17} strokeWidth={2} />
+            </ThemeIcon>
+            <Text fw={700} style={{ color: "var(--bb-ink)" }}>
+              Agent capabilities
+            </Text>
+          </Group>
+          <Text size="sm">
+            <Text span fw={800} style={{ color: enabledCount > 0 ? "var(--bb-accent)" : "var(--bb-ink)" }}>
+              {enabledCount}
+            </Text>{" "}
+            <Text span c="dimmed">
+              of {caps.length} enabled
+            </Text>
           </Text>
         </Group>
-        <Text size="sm" mb="sm">
-          <Text span fw={800} fz="lg" style={{ color: "var(--bb-ink)" }}>
-            0
-          </Text>{" "}
-          <Text span c="dimmed">
-            of {CAPABILITIES.length} enabled
-          </Text>
-        </Text>
-        <SimpleGrid cols={{ base: 1, sm: 2 }} spacing={7} mb="md">
-          {CAPABILITIES.map((cap) => (
-            <Group key={cap} gap="xs" wrap="nowrap">
-              <span style={{ width: 14, height: 14, borderRadius: 4, border: "1.5px solid var(--bb-border-strong)", flexShrink: 0 }} />
-              <Text size="sm" c="dimmed">
-                {cap}
+        <SimpleGrid cols={{ base: 1, sm: 2 }} spacing={8} mb="md">
+          {caps.map((cap) => (
+            <Group key={cap.key} gap="xs" wrap="nowrap">
+              {cap.enabled ? (
+                <ThemeIcon size={18} radius="xl" variant="light" color="green">
+                  <Check size={12} strokeWidth={3} />
+                </ThemeIcon>
+              ) : (
+                <span style={{ width: 18, height: 18, borderRadius: "50%", border: "1.5px solid var(--bb-border-strong)", flexShrink: 0 }} />
+              )}
+              <Text size="sm" style={{ color: cap.enabled ? "var(--bb-ink)" : "var(--bb-muted)" }}>
+                {cap.label}
               </Text>
             </Group>
           ))}
         </SimpleGrid>
-        <Button variant="gradient" gradient={{ from: "brand.5", to: "brand.7", deg: 135 }} rightSection={<ArrowRight size={15} />} radius="sm">
-          Make your site agent-addressable
+        <Button
+          component="a"
+          href={agentUrl}
+          variant={enabledCount > 0 ? "light" : "gradient"}
+          gradient={{ from: "brand.5", to: "brand.7", deg: 135 }}
+          rightSection={<ArrowRight size={15} />}
+          radius="sm"
+        >
+          {enabledCount > 0 ? "Manage agent capabilities" : "Make your site agent-addressable"}
         </Button>
       </Card>
     </Stack>

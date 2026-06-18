@@ -12,17 +12,47 @@ const ICONS: Record<string, LucideIcon> = {
   webmcp: Globe,
 }
 
+// What each capability actually exposes once it is turned on, so the user can
+// see (and copy) the live endpoint instead of wondering what changed.
+function liveArtifact(key: string, home: string, mcpUrl: string): { label: string; url?: string; desc: string } {
+  const base = home.endsWith("/") ? home : home + "/"
+  switch (key) {
+    case "markdown":
+      return {
+        label: "Markdown endpoints",
+        url: `${base}?botsbrief_md=1`,
+        desc: "Append ?botsbrief_md=1 to any post or page URL (or send an Accept: text/markdown header) to get clean Markdown.",
+      }
+    case "llms_txt":
+      return { label: "llms.txt", url: `${base}llms.txt`, desc: "A content map for AI agents, served at your site root." }
+    case "mcp":
+      return {
+        label: "MCP server",
+        url: mcpUrl,
+        desc: "Agents query your content through MCP tools. Read-only, and it needs an application password.",
+      }
+    case "webmcp":
+      return {
+        label: "WebMCP (beta)",
+        desc: "In-browser agents (Gemini in Chrome) can call your site's tools on the front-end. Nothing to copy or share.",
+      }
+    default:
+      return { label: key, desc: "" }
+  }
+}
+
 export function Agent({
   data,
   onToggle,
   busy,
+  home,
 }: {
   data: AgentData
   onToggle: (key: string, enabled: boolean) => void
   busy: string | null
+  home: string
 }) {
-  const enabled = data.capabilities.filter((c) => c.enabled).length
-  const mcpOn = data.capabilities.find((c) => c.key === "mcp")?.enabled
+  const live = data.capabilities.filter((c) => c.enabled)
 
   return (
     <Stack gap="lg">
@@ -48,7 +78,7 @@ export function Agent({
           Agent capabilities
         </Text>
         <Text size="sm" c="dimmed">
-          {enabled} of {data.capabilities.length} enabled
+          {live.length} of {data.capabilities.length} enabled
         </Text>
       </Group>
 
@@ -56,7 +86,7 @@ export function Agent({
         {data.capabilities.map((cap) => {
           const Icon = ICONS[cap.key] ?? Compass
           return (
-            <Card key={cap.key} shadow="sm" p="lg">
+            <Card key={cap.key} shadow="sm" p="lg" style={cap.enabled ? { borderColor: "var(--bb-accent)" } : undefined}>
               <Group justify="space-between" wrap="nowrap" align="flex-start">
                 <Group gap="sm" wrap="nowrap" align="flex-start">
                   <ThemeIcon size={38} radius="md" variant="light" color="brand">
@@ -93,34 +123,53 @@ export function Agent({
         })}
       </SimpleGrid>
 
-      {mcpOn && (
+      {live.length > 0 ? (
         <Card shadow="sm" p="lg">
-          <Text fw={700} mb="xs" style={{ color: "var(--bb-ink)" }}>
-            Your MCP endpoint
+          <Text fw={700} mb={2} style={{ color: "var(--bb-ink)" }}>
+            What's live
           </Text>
-          <Group gap="xs" wrap="nowrap">
-            <Text
-              ff="monospace"
-              size="sm"
-              style={{ flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", color: "var(--bb-accent)" }}
-            >
-              {data.mcp_url}
-            </Text>
-            <CopyButton value={data.mcp_url}>
-              {({ copied, copy }) => (
-                <Button
-                  size="xs"
-                  variant="light"
-                  onClick={copy}
-                  leftSection={copied ? <Check size={14} /> : <Copy size={14} />}
-                >
-                  {copied ? "Copied" : "Copy"}
-                </Button>
-              )}
-            </CopyButton>
-          </Group>
-          <Text size="xs" c="dimmed" mt="xs">
-            Connect an MCP client with an application password. The server is read-only.
+          <Text size="xs" c="dimmed" mb="md">
+            The endpoints BotsBrief is now exposing to agents.
+          </Text>
+          <Stack gap="md">
+            {live.map((cap) => {
+              const a = liveArtifact(cap.key, home, data.mcp_url)
+              return (
+                <Box key={cap.key} style={{ borderLeft: "3px solid var(--bb-accent)", paddingLeft: 12 }}>
+                  <Group gap={6} mb={2}>
+                    <ThemeIcon size={16} radius="xl" variant="light" color="green">
+                      <Check size={11} strokeWidth={3} />
+                    </ThemeIcon>
+                    <Text fw={600} size="sm" style={{ color: "var(--bb-ink)" }}>
+                      {a.label}
+                    </Text>
+                  </Group>
+                  <Text size="xs" c="dimmed" mb={a.url ? 6 : 0}>
+                    {a.desc}
+                  </Text>
+                  {a.url && (
+                    <Group gap="xs" wrap="nowrap">
+                      <Text ff="monospace" size="xs" style={{ flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", color: "var(--bb-accent)" }}>
+                        {a.url}
+                      </Text>
+                      <CopyButton value={a.url}>
+                        {({ copied, copy }) => (
+                          <Button size="compact-sm" variant="light" onClick={copy} leftSection={copied ? <Check size={13} /> : <Copy size={13} />}>
+                            {copied ? "Copied" : "Copy"}
+                          </Button>
+                        )}
+                      </CopyButton>
+                    </Group>
+                  )}
+                </Box>
+              )
+            })}
+          </Stack>
+        </Card>
+      ) : (
+        <Card shadow="sm" p="lg" style={{ background: "var(--bb-soft)" }}>
+          <Text size="sm" c="dimmed">
+            Turn on a capability above and its live endpoint will appear here, ready to share with an agent.
           </Text>
         </Card>
       )}

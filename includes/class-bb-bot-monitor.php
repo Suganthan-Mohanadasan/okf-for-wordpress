@@ -212,6 +212,31 @@ class BotsBrief_Bot_Monitor {
 			|| class_exists( 'WpFastestCache' );
 	}
 
+	/** The most recent individual hits, newest first, for the activity log. */
+	public static function recent_hits( $limit = 100 ) {
+		global $wpdb;
+		$table = self::table();
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- reading the plugin's own activity table for the admin log; not cacheable.
+		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT bot_slug, request_uri, hit_at FROM {$table} ORDER BY hit_at DESC, id DESC LIMIT %d", $limit ), ARRAY_A );
+		$meta = array();
+		foreach ( botsbrief_ai_bots() as $b ) {
+			$meta[ $b['slug'] ] = $b;
+		}
+		return array_map(
+			function ( $r ) use ( $meta ) {
+				$m = isset( $meta[ $r['bot_slug'] ] ) ? $meta[ $r['bot_slug'] ] : array();
+				return array(
+					'slug'    => $r['bot_slug'],
+					'label'   => isset( $m['label'] ) ? $m['label'] : $r['bot_slug'],
+					'purpose' => isset( $m['purpose'] ) ? $m['purpose'] : 'unknown',
+					'uri'     => $r['request_uri'],
+					'at'      => $r['hit_at'],
+				);
+			},
+			(array) $rows
+		);
+	}
+
 	/** The full payload the AI Activity view consumes. */
 	public static function dashboard( $days = 30 ) {
 		$agents = self::per_agent( $days );
@@ -225,7 +250,8 @@ class BotsBrief_Bot_Monitor {
 			'caching'         => (bool) self::caching_active(),
 			'agents'          => $agents,
 			'timeseries'      => self::timeseries( $days ),
-			'top_pages'       => self::top_pages( $days ),
+			'top_pages'       => self::top_pages( $days, 50 ),
+			'recent'          => self::recent_hits( 100 ),
 		);
 	}
 }

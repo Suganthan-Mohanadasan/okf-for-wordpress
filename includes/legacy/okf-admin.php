@@ -159,6 +159,7 @@ function botsbrief_render_settings_page() {
 		botsbrief_render_grade_settings_form( $s );
 	}
 
+	botsbrief_admin_footer();
 	echo '</div>'; // .wrap
 }
 
@@ -271,6 +272,7 @@ function botsbrief_render_experimental_page() {
 		botsbrief_render_okf_bundle_tab();
 	}
 
+	botsbrief_admin_footer();
 	echo '</div>'; // .wrap
 }
 
@@ -360,19 +362,6 @@ function botsbrief_render_okf_bundle_tab() {
 	// Sidebar.
 	echo '<div class="botsbrief-side">';
 
-	echo '<div class="botsbrief-card botsbrief-dev">';
-	echo '<p class="botsbrief-eyebrow">Developer</p>';
-	echo '<p class="name">Suganthan Mohanadasan</p>';
-	echo '<p class="bio">AI SEO consultant and founder of Snippet Digital and Keyword Insights. This plugin grew out of the OKF generator on my site.</p>';
-	echo '<a class="button" href="https://suganthan.com/" target="_blank" rel="noopener">Visit suganthan.com</a>';
-	// Static SVG icons, inlined as literals so there is no dynamic data to escape
-	// (and so wp_kses does not lowercase the case-sensitive viewBox attribute).
-	echo '<p class="botsbrief-social">';
-	echo '<a href="https://x.com/suganthan" target="_blank" rel="noopener" title="X" aria-label="Suganthan on X"><svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg></a>';
-	echo '<a href="https://www.linkedin.com/in/suganthan-mohanadasan/" target="_blank" rel="noopener" title="LinkedIn" aria-label="Suganthan on LinkedIn"><svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true"><path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.062 2.062 0 01-2.063-2.065 2.064 2.064 0 112.063 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.225 0z"/></svg></a>';
-	echo '</p>';
-	echo '</div>';
-
 	echo '<div class="botsbrief-card">';
 	echo '<p class="botsbrief-eyebrow">Learn more</p>';
 	echo '<ul class="botsbrief-links">';
@@ -384,8 +373,17 @@ function botsbrief_render_okf_bundle_tab() {
 
 	echo '</div>'; // .botsbrief-side
 	echo '</div>'; // .botsbrief-cols
+}
 
-	echo '<p class="botsbrief-foot botsbrief-mono">BotsBrief v' . esc_html( BOTSBRIEF_VERSION ) . ' &middot; Built by Suganthan Mohanadasan &middot; GPL v2 or later</p>';
+/** A universal developer-credit footer, shown on every BotsBrief admin page. */
+function botsbrief_admin_footer() {
+	echo '<div class="botsbrief-footer">';
+	echo '<span>BotsBrief v' . esc_html( BOTSBRIEF_VERSION ) . ' · Built by Suganthan Mohanadasan · GPL v2 or later</span>';
+	echo '<span class="botsbrief-footer-links">';
+	echo '<a href="https://suganthan.com/" target="_blank" rel="noopener">suganthan.com</a>';
+	echo '<a href="https://x.com/suganthan" target="_blank" rel="noopener" aria-label="Suganthan on X"><svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg></a>';
+	echo '<a href="https://www.linkedin.com/in/suganthan-mohanadasan/" target="_blank" rel="noopener" aria-label="Suganthan on LinkedIn"><svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.062 2.062 0 01-2.063-2.065 2.064 2.064 0 112.063 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.225 0z"/></svg></a>';
+	echo '</span></div>';
 }
 
 /** The branded page header (mark, title, subtitle, version). */
@@ -419,7 +417,7 @@ function botsbrief_admin_css() {
   --bb-rad:13px;--bb-rad-sm:9px;
   --bb-shadow:0 1px 2px rgba(15,17,21,.04),0 6px 16px -8px rgba(24,36,44,.16);
   --bb-term-bg:#0f1115;--bb-term-text:#cfd6e4;--bb-term-line:#232a36;
-  max-width:960px;color:var(--bb-ink);
+  max-width:1080px;color:var(--bb-ink);
   font-family:'Inter Variable',system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;
 }
 .botsbrief *{box-sizing:border-box}
@@ -465,6 +463,11 @@ function botsbrief_admin_css() {
 .botsbrief-dev .name{font-size:15px;font-weight:700;margin:0 0 5px;color:var(--bb-ink)}
 .botsbrief-dev .bio{color:var(--bb-muted);font-size:13px;margin:0 0 14px;line-height:1.5}
 .botsbrief-foot{color:var(--bb-muted-2);font-size:12px;margin:6px 2px 0}
+.botsbrief-footer{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin:44px 0 0;padding:16px 0 0;border-top:1px solid var(--bb-border);color:var(--bb-muted-2);font-size:12px}
+.botsbrief-footer-links{display:flex;align-items:center;gap:14px}
+.botsbrief-footer-links a{color:var(--bb-muted);text-decoration:none;display:inline-flex;align-items:center;font-size:12px}
+.botsbrief-footer-links a:hover{color:var(--bb-accent)}
+.botsbrief-footer-links svg{display:block}
 /* Buttons: scoped overrides of the wp-admin button classes. */
 .botsbrief .button{display:inline-block;background:#fff;border:1px solid var(--bb-border-strong);color:var(--bb-ink);border-radius:var(--bb-rad-sm);padding:5px 15px;height:auto;line-height:1.7;font-weight:600;text-decoration:none;box-shadow:none;transition:background .15s,border-color .15s,box-shadow .15s}
 .botsbrief .button:hover{background:var(--bb-soft-2);border-color:var(--bb-accent-2);color:var(--bb-ink)}
