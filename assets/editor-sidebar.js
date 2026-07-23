@@ -27,20 +27,19 @@
   }
 
   function band(s) {
-    if (s === null || s === undefined) return "#5b6573";
-    if (s >= 75) return "#16a34a";
-    if (s >= 60) return "#b45309";
-    if (s >= 40) return "#ea580c";
-    return "#dc2626";
+    if (s === null || s === undefined) return "#5a6478";
+    if (s >= 75) return "#15924a";
+    if (s >= 60) return "#c8841a";
+    return "#d23b2e";
   }
-  var DOT = { pass: "#16a34a", warn: "#b45309", fail: "#dc2626", na: "#9aa4b0" };
+  var DOT = { pass: "#15924a", warn: "#c8841a", fail: "#d23b2e", na: "#8a93a6" };
 
   function icon() {
     return el(
       "svg",
       { width: 20, height: 20, viewBox: "0 0 24 24", fill: "none", "aria-hidden": true },
-      el("circle", { cx: 12, cy: 12, r: 9, stroke: "#2c5e9c", strokeWidth: 2 }),
-      el("path", { d: "M12 12 L12 6 M12 12 L16 14", stroke: "#2c5e9c", strokeWidth: 2, strokeLinecap: "round" })
+      el("circle", { cx: 12, cy: 12, r: 9, stroke: "#2b50e2", strokeWidth: 2 }),
+      el("path", { d: "M12 12 L12 6 M12 12 L16 14", stroke: "#2b50e2", strokeWidth: 2, strokeLinecap: "round" })
     );
   }
 
@@ -50,7 +49,7 @@
         "div",
         { key: ch.id, style: { display: "flex", gap: 8, alignItems: "baseline", margin: "5px 0", fontSize: 12 } },
         el("span", { style: { flex: "0 0 7px", width: 7, height: 7, borderRadius: 7, marginTop: 4, background: DOT[ch.status] || DOT.na } }),
-        el("span", { style: { color: "#1e2127" } }, ch.label)
+        el("span", { style: { color: "#10172a" } }, ch.label)
       );
     });
   }
@@ -63,11 +62,11 @@
         "div",
         { style: { display: "flex", justifyContent: "space-between", alignItems: "baseline" } },
         el("strong", { style: { fontSize: 13 } }, cat.label),
-        el("span", { style: { fontWeight: 700, color: cat.pending ? "#9aa4b0" : band(cat.score) } }, cat.pending ? "soon" : cat.score)
+        el("span", { style: { fontWeight: 700, color: cat.pending ? "#8a93a6" : band(cat.score) } }, cat.pending ? "soon" : cat.score)
       ),
       el(
         "div",
-        { style: { height: 6, background: "#e8ebee", borderRadius: 99, overflow: "hidden", margin: "5px 0" } },
+        { style: { height: 6, background: "#edeff4", borderRadius: 99, overflow: "hidden", margin: "5px 0" } },
         el("div", { style: { height: "100%", width: (cat.score || 0) + "%", background: band(cat.score) } })
       ),
       cat.pending ? null : checks(cat)
@@ -82,10 +81,10 @@
         "div",
         { style: { display: "flex", alignItems: "baseline", gap: 8, marginBottom: 4 } },
         el("span", { style: { fontSize: 30, fontWeight: 800, lineHeight: 1, color: band(g.score) } }, g.score == null ? "?" : g.score),
-        el("span", { style: { color: "#5b6573" } }, "/ 100"),
+        el("span", { style: { color: "#5a6478" } }, "/ 100"),
         el("span", { style: { marginLeft: "auto", fontWeight: 800, color: band(g.score) } }, "Grade " + (g.letter || "?"))
       ),
-      el("p", { style: { fontSize: 11, color: "#5b6573", margin: "0 0 4px" } }, "Live content grade. Crawler-access checks run after publish."),
+      el("p", { style: { fontSize: 11, color: "#5a6478", margin: "0 0 4px" } }, "Live content grade. Crawler-access checks run after publish."),
       (g.categories || []).map(category)
     );
   }
@@ -140,7 +139,7 @@
           { style: { padding: 16 } },
           el(Button, { variant: "secondary", onClick: check, disabled: loading, style: { marginBottom: 12 } }, loading ? "Checking…" : "Check now"),
           loading && !grade ? el(Spinner, null) : null,
-          err ? el("p", { style: { color: "#cc1818", fontSize: 12 } }, "Could not grade: " + err) : null,
+          err ? el("p", { style: { color: "#d23b2e", fontSize: 12 } }, "Could not grade: " + err) : null,
           grade ? report(grade) : null
         )
       )

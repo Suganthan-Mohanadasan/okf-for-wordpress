@@ -6,7 +6,7 @@ export type Status = "pass" | "warn" | "fail" | "na"
 
 export const STATUS: Record<Status, { label: string; fg: string; bg: string }> = {
   pass: { label: "Pass", fg: "var(--bb-pass-fg)", bg: "var(--bb-pass-bg)" },
-  warn: { label: "Needs work", fg: "var(--bb-warn-fg)", bg: "var(--bb-warn-bg)" },
+  warn: { label: "Look", fg: "var(--bb-warn-fg)", bg: "var(--bb-warn-bg)" },
   fail: { label: "Fix", fg: "var(--bb-fail-fg)", bg: "var(--bb-fail-bg)" },
   na: { label: "N/A", fg: "var(--bb-na-fg)", bg: "var(--bb-na-bg)" },
 }
@@ -19,16 +19,14 @@ export function bandColor(score: number | null): string {
   if (score === null) return "var(--bb-na-fg)"
   if (score >= 75) return "var(--bb-pass-fg)"
   if (score >= 60) return "var(--bb-warn-fg)"
-  if (score >= 40) return "var(--bb-orange)"
   return "var(--bb-fail-fg)"
 }
 
 export function bandHex(score: number | null): string {
-  if (score === null) return "#5b6573"
-  if (score >= 75) return "#16a34a"
-  if (score >= 60) return "#b45309"
-  if (score >= 40) return "#ea580c"
-  return "#dc2626"
+  if (score === null) return "#5a6478"
+  if (score >= 75) return "#15924a"
+  if (score >= 60) return "#c8841a"
+  return "#d23b2e"
 }
 
 export function bandLetter(score: number | null): string {

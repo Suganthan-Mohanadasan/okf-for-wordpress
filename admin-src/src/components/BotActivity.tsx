@@ -65,15 +65,15 @@ function ActivityChart({ series }: { series: { date: string; total: number }[] }
     <svg viewBox={`0 0 ${W} ${H}`} style={{ width: "100%", height: 130, display: "block" }} preserveAspectRatio="none">
       <defs>
         <linearGradient id="bb-area" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#2c5e9c" stopOpacity="0.26" />
-          <stop offset="100%" stopColor="#2c5e9c" stopOpacity="0" />
+          <stop offset="0%" stopColor="#2b50e2" stopOpacity="0.26" />
+          <stop offset="100%" stopColor="#2b50e2" stopOpacity="0" />
         </linearGradient>
       </defs>
       <path d={area} fill="url(#bb-area)" />
       <path
         d={line}
         fill="none"
-        stroke="#2c5e9c"
+        stroke="#2b50e2"
         strokeWidth="2"
         strokeLinejoin="round"
         strokeLinecap="round"

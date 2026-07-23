@@ -387,14 +387,21 @@ function botsbrief_admin_footer() {
 /** The branded page header (mark, title, subtitle, version). */
 function botsbrief_admin_header( $title, $subtitle = '' ) {
 	$mark = '<svg class="botsbrief-mark" viewBox="0 0 52 52" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">'
-		. '<rect width="52" height="52" rx="13" fill="#eef3fa"/>'
-		. '<path d="M16 18 L26 26 M37 15 L26 26 M26 26 L19 37 M26 26 L35 36" stroke="#2c5e9c" stroke-width="2.2" stroke-linecap="round"/>'
-		. '<circle cx="16" cy="18" r="4.2" fill="#2c5e9c"/>'
-		. '<circle cx="37" cy="15" r="4.2" fill="#5291d7"/>'
-		. '<circle cx="26" cy="26" r="5.4" fill="#2c5e9c"/>'
-		. '<circle cx="19" cy="37" r="3.6" fill="#5291d7"/>'
-		. '<circle cx="35" cy="36" r="3.6" fill="#2c5e9c"/>'
-		. '</svg>';
+		. '<defs><linearGradient id="bb-badge-php" x1="0" y1="0" x2="1" y2="1">'
+		. '<stop offset="0" stop-color="#eef2ff"/><stop offset="1" stop-color="#e0e7ff"/>'
+		. '</linearGradient></defs>'
+		. '<rect width="52" height="52" rx="14" fill="url(#bb-badge-php)" stroke="#d7defc" stroke-width="1"/>'
+		. '<g transform="translate(10 10)">'
+		. '<line x1="16" y1="16" x2="7" y2="7" stroke="#9db0f5" stroke-width="1.8"/>'
+		. '<line x1="16" y1="16" x2="25" y2="7" stroke="#9db0f5" stroke-width="1.8"/>'
+		. '<line x1="16" y1="16" x2="7" y2="25" stroke="#9db0f5" stroke-width="1.8"/>'
+		. '<line x1="16" y1="16" x2="25" y2="25" stroke="#9db0f5" stroke-width="1.8"/>'
+		. '<circle cx="7" cy="7" r="3" fill="#2b50e2"/>'
+		. '<circle cx="25" cy="7" r="3" fill="#2b50e2"/>'
+		. '<circle cx="7" cy="25" r="3" fill="#2b50e2"/>'
+		. '<circle cx="25" cy="25" r="3" fill="#2b50e2"/>'
+		. '<circle cx="16" cy="16" r="4" fill="#101935"/>'
+		. '</g></svg>';
 
 	$h  = '<div class="botsbrief-header">' . $mark . '<div>';
 	$h .= '<h1 class="botsbrief-title">' . esc_html( $title ) . '</h1>';
@@ -409,14 +416,14 @@ function botsbrief_admin_header( $title, $subtitle = '' ) {
 function botsbrief_admin_css() {
 	return <<<'CSS'
 .botsbrief{
-  --bb-ink:#0f1115;--bb-ink-soft:#1b2230;--bb-muted:#5b6573;--bb-muted-2:#8b95a3;
-  --bb-accent:#2c5e9c;--bb-accent-2:#5291d7;--bb-accent-strong:#244e84;
-  --bb-soft:#f5f8fc;--bb-soft-2:#eef3fa;--bb-border:#e2e8f1;--bb-border-strong:#d4dceb;
-  --bb-rad:13px;--bb-rad-sm:9px;
-  --bb-shadow:0 1px 2px rgba(15,17,21,.04),0 6px 16px -8px rgba(24,36,44,.16);
-  --bb-term-bg:#0f1115;--bb-term-text:#cfd6e4;--bb-term-line:#232a36;
+  --bb-ink:#101935;--bb-ink-soft:#202a44;--bb-muted:#5a6478;--bb-muted-2:#8a93a6;
+  --bb-accent:#2b50e2;--bb-accent-2:#5b7bff;--bb-accent-strong:#2444c6;
+  --bb-soft:#f5f6f8;--bb-soft-2:#eef2ff;--bb-border:#e8eaf0;--bb-border-strong:#d7dbe4;
+  --bb-rad:16px;--bb-rad-sm:10px;
+  --bb-shadow:0 1px 2px rgba(16,23,42,.04);
+  --bb-term-bg:#101935;--bb-term-text:#cfd8f0;--bb-term-line:#26335c;
   max-width:1080px;color:var(--bb-ink);
-  font-family:'Inter Variable',system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;
+  font-family:'Hanken Grotesk Variable','Hanken Grotesk',system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;
 }
 .botsbrief *{box-sizing:border-box}
 .botsbrief-mono{font-family:'JetBrains Mono Variable','JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}

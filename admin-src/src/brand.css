@@ -1,124 +1,130 @@
-/* BotsBrief brand tokens + Mantine variable pins.
+/* BotsBrief brand tokens + Mantine variable pins — the cobalt Design System.
 
    Injected into the Shadow DOM (with :root remapped to :host). The Mantine
    variable overrides here are pinned on :host so the brand applies even when
    the provider injects its variables outside the shadow tree. The --bb-* set
-   is everything Mantine does not model: the terminal palette, traffic-light
-   status, the hero wash. Tokens are lifted verbatim from the design spec. */
+   is everything Mantine does not model: the Fix/Look/Pass status scale, the
+   agent terminal, the score-ring track. Tokens are lifted verbatim from
+   "BotsBrief Design System.dc.html". */
 
 :host {
   /* --- pin the brand onto Mantine's variables --- */
-  --mantine-font-family: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  --mantine-font-family: 'Hanken Grotesk Variable', system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
   --mantine-font-family-monospace: 'JetBrains Mono Variable', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  --mantine-font-family-headings: var(--mantine-font-family);
-  --mantine-heading-font-weight: 800;
+  --mantine-font-family-headings: 'Space Grotesk Variable', 'Hanken Grotesk Variable', system-ui, sans-serif;
+  --mantine-heading-font-weight: 600;
 
-  --mantine-color-text: #0f1115;       /* ink */
+  --mantine-color-text: #10172a;       /* body ink */
   --mantine-color-body: #ffffff;
-  --mantine-color-dimmed: #5b6573;     /* muted */
-  --mantine-color-default-border: #e2e8f1;
-  --mantine-color-bright: #0f1115;
+  --mantine-color-dimmed: #5a6478;     /* text 2 */
+  --mantine-color-default-border: #e8eaf0;
+  --mantine-color-bright: #101935;
 
-  /* brand scale */
-  --mantine-color-brand-0: #eef3fa;
-  --mantine-color-brand-1: #dbe6f4;
-  --mantine-color-brand-2: #b8cce8;
-  --mantine-color-brand-3: #8ab4e8;
-  --mantine-color-brand-4: #5291d7;
-  --mantine-color-brand-5: #3a76bd;
-  --mantine-color-brand-6: #2c5e9c;
-  --mantine-color-brand-7: #244e84;
-  --mantine-color-brand-8: #1e406d;
-  --mantine-color-brand-9: #163357;
-  --mantine-primary-color-filled: #2c5e9c;
-  --mantine-primary-color-filled-hover: #244e84;
-  --mantine-primary-color-light: #eef3fa;
-  --mantine-primary-color-light-hover: #dbe6f4;
-  --mantine-primary-color-light-color: #244e84;
+  /* cobalt scale */
+  --mantine-color-brand-0: #eef2ff;
+  --mantine-color-brand-1: #e0e7ff;
+  --mantine-color-brand-2: #c7d3fb;
+  --mantine-color-brand-3: #9db0f5;
+  --mantine-color-brand-4: #5b7bff;
+  --mantine-color-brand-5: #3e63f2;
+  --mantine-color-brand-6: #2b50e2;
+  --mantine-color-brand-7: #2444c6;
+  --mantine-color-brand-8: #1c37a0;
+  --mantine-color-brand-9: #14286f;
+  --mantine-primary-color-filled: #2b50e2;
+  --mantine-primary-color-filled-hover: #2444c6;
+  --mantine-primary-color-light: #eef2ff;
+  --mantine-primary-color-light-hover: #e0e7ff;
+  --mantine-primary-color-light-color: #2444c6;
 
   /* brand variant vars (custom colour: the provider generates these at runtime
      and they don't cross the shadow boundary, so pin them for light/filled). */
-  --mantine-color-brand-text: #2c5e9c;
-  --mantine-color-brand-filled: #2c5e9c;
-  --mantine-color-brand-filled-hover: #244e84;
-  --mantine-color-brand-light: rgba(44, 94, 156, 0.10);
-  --mantine-color-brand-light-hover: rgba(44, 94, 156, 0.15);
-  --mantine-color-brand-light-color: #2c5e9c;
-  --mantine-color-brand-outline: #2c5e9c;
-  --mantine-color-brand-outline-hover: rgba(44, 94, 156, 0.05);
+  --mantine-color-brand-text: #2b50e2;
+  --mantine-color-brand-filled: #2b50e2;
+  --mantine-color-brand-filled-hover: #2444c6;
+  --mantine-color-brand-light: rgba(43, 80, 226, 0.08);
+  --mantine-color-brand-light-hover: rgba(43, 80, 226, 0.13);
+  --mantine-color-brand-light-color: #2b50e2;
+  --mantine-color-brand-outline: #2b50e2;
+  --mantine-color-brand-outline-hover: rgba(43, 80, 226, 0.05);
 
   /* default-colour variant vars used in the shadow (purpose pills, alerts) —
-     pinned for the same shadow-boundary reason. */
-  --mantine-color-green-light: rgba(22, 163, 74, 0.10);
-  --mantine-color-green-light-hover: rgba(22, 163, 74, 0.16);
-  --mantine-color-green-light-color: #16a34a;
-  --mantine-color-orange-light: rgba(180, 83, 9, 0.10);
-  --mantine-color-orange-light-hover: rgba(180, 83, 9, 0.16);
-  --mantine-color-orange-light-color: #b45309;
-  --mantine-color-yellow-light: rgba(180, 83, 9, 0.10);
-  --mantine-color-yellow-light-color: #b45309;
-  --mantine-color-gray-light: rgba(91, 101, 115, 0.10);
-  --mantine-color-gray-light-hover: rgba(91, 101, 115, 0.16);
-  --mantine-color-gray-light-color: #5b6573;
+     pinned for the same shadow-boundary reason, tuned to the status scale. */
+  --mantine-color-green-light: rgba(21, 146, 74, 0.10);
+  --mantine-color-green-light-hover: rgba(21, 146, 74, 0.16);
+  --mantine-color-green-light-color: #15924a;
+  --mantine-color-orange-light: rgba(200, 132, 26, 0.12);
+  --mantine-color-orange-light-hover: rgba(200, 132, 26, 0.18);
+  --mantine-color-orange-light-color: #c8841a;
+  --mantine-color-yellow-light: rgba(200, 132, 26, 0.12);
+  --mantine-color-yellow-light-color: #c8841a;
+  --mantine-color-gray-light: rgba(90, 100, 120, 0.10);
+  --mantine-color-gray-light-hover: rgba(90, 100, 120, 0.16);
+  --mantine-color-gray-light-color: #5a6478;
 
   /* --- BotsBrief extras Mantine does not model --- */
-  --bb-ink: #0f1115;
-  --bb-ink-soft: #1b2230;
-  --bb-muted: #5b6573;
-  --bb-accent: #2c5e9c;
-  --bb-accent-2: #5291d7;
-  --bb-accent-3: #8ab4e8;
-  --bb-accent-strong: #244e84;
-  --bb-soft: #f5f8fc;
-  --bb-soft-2: #eef3fa;
-  --bb-border: #e2e8f1;
-  --bb-border-strong: #d4dceb;
+  --bb-ink: #101935;
+  --bb-ink-soft: #202a44;
+  --bb-muted: #8a93a6;
+  --bb-text-2: #5a6478;
+  --bb-accent: #2b50e2;
+  --bb-accent-2: #5b7bff;
+  --bb-accent-3: #9db0f5;
+  --bb-accent-strong: #2444c6;
+  --bb-soft: #f5f6f8;
+  --bb-soft-2: #eef2ff;
+  --bb-border: #e8eaf0;
+  --bb-border-strong: #d7dbe4;
 
-  --bb-pass-fg: #16a34a; --bb-pass-bg: #dcfce7;
-  --bb-warn-fg: #b45309; --bb-warn-bg: #fef3c7;
-  --bb-fail-fg: #dc2626; --bb-fail-bg: #fee2e2;
-  --bb-na-fg: #5b6573;   --bb-na-bg: #f1f5f9;
-  --bb-orange: #ea580c;
-  --bb-track: #e8ebee;
+  /* Fix / Look / Pass status scale + the bot tag tint. */
+  --bb-pass-fg: #15924a; --bb-pass-bg: #e5f4ec;
+  --bb-warn-fg: #c8841a; --bb-warn-bg: #fbf1dd;
+  --bb-fail-fg: #d23b2e; --bb-fail-bg: #fbe9e7;
+  --bb-na-fg: #5a6478;   --bb-na-bg: #eff1f5;
+  --bb-bot-fg: #3a5bd0;  --bb-bot-bg: #eaf0ff;
+  --bb-orange: #c8841a;
+  --bb-track: #edeff4;
 
-  --bb-term-bg: #0f1115;
-  --bb-term-bar: #161b24;
-  --bb-term-line: #232a36;
-  --bb-term-text: #cfd6e4;
-  --bb-term-dim: #7a8597;
-  --bb-term-cmd: #e6ebf4;
-  --bb-term-heading: #8ab4e8;
+  /* The agent terminal, re-tinted onto the navy ink. */
+  --bb-term-bg: #101935;
+  --bb-term-bar: #16203c;
+  --bb-term-line: #26335c;
+  --bb-term-text: #cfd8f0;
+  --bb-term-dim: #7e89ad;
+  --bb-term-cmd: #e8edfb;
+  --bb-term-heading: #9db0f5;
   --bb-term-key: #7ee0b8;
-  --bb-term-link: #9db8e6;
+  --bb-term-link: #a9bbff;
   --bb-traffic-red: #ff5f57;
   --bb-traffic-yellow: #febc2e;
   --bb-traffic-green: #28c840;
 
-  --bb-band: #2c5e9c;
+  /* Dark brand surface (agent band, dark lockups). */
+  --bb-band: #101935;
 }
 
-/* Display headings: tight tracking. */
+/* Display headings: Space Grotesk with the design system's tight tracking. */
 :host .mantine-Title-root {
-  letter-spacing: -0.02em;
+  letter-spacing: -0.025em;
+  color: #101935;
 }
 
-/* Richer surfaces (bypassing the flat spec, keeping the blue palette). */
+/* Gentle hover lift, kept subtle to match the flat, serious surface language. */
 :host .bb-lift {
   transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.16s cubic-bezier(0.22, 1, 0.36, 1);
 }
 :host .bb-lift:hover {
-  transform: translateY(-2px);
+  transform: translateY(-1px);
   box-shadow: var(--mantine-shadow-md);
 }
 
-/* The agent band: a solid accent surface, no gradient. */
+/* The agent band: the dark navy brand surface. */
 :host .bb-band {
-  background: #2c5e9c;
+  background: #101935;
   color: #fff;
 }
 
-/* Hero panels: flat white (the wash gradient was an AI-template tell). */
+/* Hero panels: flat white. */
 :host .bb-wash {
   background: #ffffff;
 }
-

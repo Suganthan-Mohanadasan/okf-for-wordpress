@@ -85,9 +85,9 @@ function botsbrief_admin_graph( $graph ) {
 	$html .= '<div id="botsbrief-graph-wrap">';
 	$html .= '<svg id="botsbrief-graph" class="botsbrief-graph" role="img" aria-label="Internal link graph of your content"></svg>';
 	$html .= '<div class="botsbrief-legend">';
-	$html .= '<span><i class="botsbrief-dot" style="background:#5291d7"></i> Post</span>';
-	$html .= '<span><i class="botsbrief-dot" style="background:#8ab4e8"></i> Page</span>';
-	$html .= '<span><i class="botsbrief-dot" style="background:#3f5b86"></i> Internal link</span>';
+	$html .= '<span><i class="botsbrief-dot" style="background:#5b7bff"></i> Post</span>';
+	$html .= '<span><i class="botsbrief-dot" style="background:#9db0f5"></i> Page</span>';
+	$html .= '<span><i class="botsbrief-dot" style="background:#5870c4"></i> Internal link</span>';
 	$html .= '</div></div>';
 	return $html;
 }
@@ -156,7 +156,7 @@ window.botsbriefInitGraph = function () {
   marker.setAttribute('markerWidth', '6'); marker.setAttribute('markerHeight', '6');
   marker.setAttribute('orient', 'auto-start-reverse');
   var mpath = document.createElementNS(NS, 'path');
-  mpath.setAttribute('d', 'M0 0L10 5L0 10z'); mpath.setAttribute('fill', '#3f5b86');
+  mpath.setAttribute('d', 'M0 0L10 5L0 10z'); mpath.setAttribute('fill', '#5870c4');
   marker.appendChild(mpath); defs.appendChild(marker); svg.appendChild(defs);
 
   var view = document.createElementNS(NS, 'g');
@@ -197,11 +197,11 @@ window.botsbriefInitGraph = function () {
     g.setAttribute('cursor', n.url ? 'pointer' : 'grab');
     var c = document.createElementNS(NS, 'circle');
     c.setAttribute('r', radius(n));
-    c.setAttribute('fill', n.type === 'Page' ? '#8ab4e8' : '#5291d7');
-    c.setAttribute('stroke', '#0f1115'); c.setAttribute('stroke-width', '1.5');
+    c.setAttribute('fill', n.type === 'Page' ? '#9db0f5' : '#5b7bff');
+    c.setAttribute('stroke', '#101935'); c.setAttribute('stroke-width', '1.5');
     var t = document.createElementNS(NS, 'text');
     t.textContent = n.title.length > 26 ? n.title.slice(0, 24) + '…' : n.title;
-    t.setAttribute('fill', '#c9d4e0'); t.setAttribute('font-size', '11');
+    t.setAttribute('fill', '#cfd8f0'); t.setAttribute('font-size', '11');
     t.setAttribute('text-anchor', 'middle');
     t.setAttribute('font-family', 'ui-monospace,Menlo,Consolas,monospace');
     t.setAttribute('pointer-events', 'none');

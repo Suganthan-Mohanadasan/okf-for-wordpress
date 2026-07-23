@@ -56,7 +56,7 @@ class BotsBrief_Admin {
 			'manage_options',
 			self::PARENT,
 			array( __CLASS__, 'render_spa' ),
-			'dashicons-share-alt',
+			'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI+PGcgc3Ryb2tlPSIjYTdhYWFkIiBzdHJva2Utd2lkdGg9IjEuOCI+PGxpbmUgeDE9IjE2IiB5MT0iMTYiIHgyPSI3IiB5Mj0iNyIvPjxsaW5lIHgxPSIxNiIgeTE9IjE2IiB4Mj0iMjUiIHkyPSI3Ii8+PGxpbmUgeDE9IjE2IiB5MT0iMTYiIHgyPSI3IiB5Mj0iMjUiLz48bGluZSB4MT0iMTYiIHkxPSIxNiIgeDI9IjI1IiB5Mj0iMjUiLz48L2c+PGcgZmlsbD0iI2E3YWFhZCI+PGNpcmNsZSBjeD0iNyIgY3k9IjciIHI9IjMiLz48Y2lyY2xlIGN4PSIyNSIgY3k9IjciIHI9IjMiLz48Y2lyY2xlIGN4PSI3IiBjeT0iMjUiIHI9IjMiLz48Y2lyY2xlIGN4PSIyNSIgY3k9IjI1IiByPSIzIi8+PGNpcmNsZSBjeD0iMTYiIGN5PSIxNiIgcj0iNCIvPjwvZz48L3N2Zz4=',
 			80
 		);
 		add_submenu_page( self::PARENT, $spa[ self::PARENT ]['title'], $spa[ self::PARENT ]['menu'], 'manage_options', self::PARENT, array( __CLASS__, 'render_spa' ) );
