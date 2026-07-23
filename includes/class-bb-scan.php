@@ -2,7 +2,7 @@
 /**
  * Site scan: grade every published post and page (content-scope, so no
  * self-fetch and no loopback), store the score per post, and serve a worst-first
- * overview plus a site summary. Driven in batches from the Grade page; large
+ * overview plus a site summary. Driven in batches from the Readiness page; large
  * sites can move this to WP Cron later.
  *
  * @package BotsBrief
@@ -152,6 +152,8 @@ class BotsBrief_Scan {
 				'score'  => (int) $score,
 				'letter' => (string) get_post_meta( $p->ID, self::META_LETTER, true ),
 				'edit'   => get_edit_post_link( $p->ID, 'raw' ),
+				'url'    => get_permalink( $p ),
+				'type'   => $p->post_type,
 			);
 		}
 		return $out;

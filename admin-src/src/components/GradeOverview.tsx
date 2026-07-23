@@ -2,7 +2,7 @@ import { Anchor, Badge, Button, Card, Group, Progress, Stack, Table, Text, Theme
 import { ScanLine } from "lucide-react"
 import { bandHex } from "@/lib/status"
 
-export type ScanResult = { id: number; title: string; score: number; letter: string; edit: string }
+export type ScanResult = { id: number; title: string; score: number; letter: string; edit: string; url?: string; type?: string }
 export type ScanSummary = {
   total: number
   scored: number
@@ -25,10 +25,12 @@ export function GradeOverview({
   scan,
   onScan,
   scanning,
+  onOpen,
 }: {
   scan: ScanData | null
   onScan: () => void
   scanning: { scanned: number; total: number } | null
+  onOpen?: (row: ScanResult) => void
 }) {
   const busy = scanning !== null
   const hasResults = !!scan && scan.results.length > 0
@@ -139,16 +141,26 @@ export function GradeOverview({
             </Table.Thead>
             <Table.Tbody>
               {scan!.results.map((r, i) => (
-                <Table.Tr key={r.id}>
+                <Table.Tr
+                  key={r.id}
+                  onClick={onOpen ? () => onOpen(r) : undefined}
+                  style={onOpen ? { cursor: "pointer" } : undefined}
+                >
                   <Table.Td>
                     <Text size="sm" c="dimmed">
                       {i + 1}
                     </Text>
                   </Table.Td>
                   <Table.Td>
-                    <Anchor href={r.edit} size="sm" fw={500} lineClamp={1} style={{ color: "var(--bb-ink)" }}>
-                      {r.title || "(untitled)"}
-                    </Anchor>
+                    {onOpen ? (
+                      <Text size="sm" fw={500} lineClamp={1} style={{ color: "var(--bb-ink)" }}>
+                        {r.title || "(untitled)"}
+                      </Text>
+                    ) : (
+                      <Anchor href={r.edit} size="sm" fw={500} lineClamp={1} style={{ color: "var(--bb-ink)" }}>
+                        {r.title || "(untitled)"}
+                      </Anchor>
+                    )}
                   </Table.Td>
                   <Table.Td ta="right">
                     <Text size="sm" fw={800} style={{ color: bandHex(r.score) }}>

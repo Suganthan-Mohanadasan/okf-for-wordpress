@@ -24,19 +24,19 @@ class BotsBrief_Admin {
 	/** React SPA pages. Each mounts the same bundle with a different view. */
 	public static function spa_pages() {
 		return array(
-			self::PARENT         => array( 'title' => 'BotsBrief', 'menu' => 'Dashboard', 'view' => 'dashboard' ),
-			'botsbrief-grade'    => array( 'title' => 'AI Readiness Grade', 'menu' => 'Grade', 'view' => 'grade' ),
-			'botsbrief-activity' => array( 'title' => 'AI Activity', 'menu' => 'AI Activity', 'view' => 'bots' ),
-			'botsbrief-agent'    => array( 'title' => 'Agent', 'menu' => 'Agent', 'view' => 'agent' ),
+			self::PARENT          => array( 'title' => 'BotsBrief', 'menu' => 'Dashboard', 'view' => 'dashboard' ),
+			'botsbrief-readiness' => array( 'title' => 'Readiness', 'menu' => 'Readiness', 'view' => 'readiness' ),
+			'botsbrief-activity'  => array( 'title' => 'Activity', 'menu' => 'Activity', 'view' => 'bots' ),
+			'botsbrief-agent'     => array( 'title' => 'Agent', 'menu' => 'Agent', 'view' => 'agent' ),
 		);
 	}
 
-	/** Legacy PHP-rendered pages (the OKF-era features), re-slotted under the new IA. */
+	/** Legacy PHP-rendered pages. The design-system IA keeps only Settings here:
+	 * the link graph + audit fold into Readiness (Graph tab) and the OKF bundle
+	 * into Agent (Bundle tab), both served over REST to the SPA. */
 	public static function legacy_pages() {
 		return array(
-			'botsbrief-experimental' => array( 'title' => 'BotsBrief Experimental', 'menu' => 'Experimental', 'cb' => 'botsbrief_render_experimental_page' ),
-			'botsbrief-link-audit'   => array( 'title' => 'BotsBrief Link Graph', 'menu' => 'Link Graph', 'cb' => 'botsbrief_render_audit_page' ),
-			'botsbrief-settings'     => array( 'title' => 'BotsBrief Settings', 'menu' => 'Settings', 'cb' => 'botsbrief_render_settings_page' ),
+			'botsbrief-settings' => array( 'title' => 'BotsBrief Settings', 'menu' => 'Settings', 'cb' => 'botsbrief_render_settings_page' ),
 		);
 	}
 
@@ -62,7 +62,7 @@ class BotsBrief_Admin {
 		add_submenu_page( self::PARENT, $spa[ self::PARENT ]['title'], $spa[ self::PARENT ]['menu'], 'manage_options', self::PARENT, array( __CLASS__, 'render_spa' ) );
 
 		// Remaining SPA pages, in IA order.
-		foreach ( array( 'botsbrief-grade', 'botsbrief-activity', 'botsbrief-agent' ) as $slug ) {
+		foreach ( array( 'botsbrief-readiness', 'botsbrief-activity', 'botsbrief-agent' ) as $slug ) {
 			self::$hooks[ $slug ] = add_submenu_page( self::PARENT, $spa[ $slug ]['title'], $spa[ $slug ]['menu'], 'manage_options', $slug, array( __CLASS__, 'render_spa' ) );
 		}
 
@@ -87,22 +87,11 @@ class BotsBrief_Admin {
 			self::enqueue_spa( $spa[ $slug ]['view'] );
 			return;
 		}
-		// Legacy page: the v1.3 admin CSS, plus the graph script on the Link Graph page.
+		// Legacy page (Settings): the shared admin CSS. The link graph now
+		// renders inside the Readiness SPA from the /graph REST route.
 		wp_register_style( 'botsbrief-admin', false, array(), BOTSBRIEF_VERSION );
 		wp_enqueue_style( 'botsbrief-admin' );
 		wp_add_inline_style( 'botsbrief-admin', botsbrief_admin_css() );
-
-		if ( 'botsbrief-link-audit' === $slug ) {
-			$store = get_option( 'botsbrief_bundle' );
-			$graph = ( is_array( $store ) && isset( $store['graph'] ) ) ? $store['graph'] : array( 'nodes' => array(), 'edges' => array() );
-			$built = botsbrief_graph_build( $graph );
-			$json  = wp_json_encode( $built['payload'], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT );
-
-			wp_register_script( 'botsbrief-graph', false, array(), BOTSBRIEF_VERSION, true );
-			wp_enqueue_script( 'botsbrief-graph' );
-			wp_add_inline_script( 'botsbrief-graph', 'window.BOTSBRIEF_GRAPH=' . $json . ';', 'before' );
-			wp_add_inline_script( 'botsbrief-graph', botsbrief_graph_js() );
-		}
 	}
 
 	/** Enqueue the SPA bundle and tell it the view, REST root, nonce, and target URL. */

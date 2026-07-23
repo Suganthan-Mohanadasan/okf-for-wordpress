@@ -105,6 +105,98 @@ class BotsBrief_REST {
 				),
 			)
 		);
+
+		register_rest_route(
+			self::NS,
+			'/graph',
+			array(
+				'methods'             => 'GET',
+				'permission_callback' => function () {
+					return current_user_can( 'manage_options' );
+				},
+				'callback'            => array( __CLASS__, 'graph_state' ),
+			)
+		);
+
+		register_rest_route(
+			self::NS,
+			'/bundle',
+			array(
+				array(
+					'methods'             => 'GET',
+					'permission_callback' => function () {
+						return current_user_can( 'manage_options' );
+					},
+					'callback'            => array( __CLASS__, 'bundle_state' ),
+				),
+				array(
+					'methods'             => 'POST',
+					'permission_callback' => function () {
+						return current_user_can( 'manage_options' );
+					},
+					'callback'            => array( __CLASS__, 'bundle_generate' ),
+				),
+			)
+		);
+	}
+
+	/** The internal-link graph + audit for the Readiness Graph tab. */
+	public static function graph_state() {
+		$store = get_option( 'botsbrief_bundle' );
+		$graph = ( is_array( $store ) && isset( $store['graph'] ) ) ? $store['graph'] : array( 'nodes' => array(), 'edges' => array() );
+		$built = botsbrief_graph_build( $graph );
+		$audit = botsbrief_link_audit( $graph );
+
+		// Trim the audit for transport: the SPA needs orphans and the top
+		// linking opportunities, not every per-node row.
+		$orphans = array_map(
+			function ( $r ) {
+				return array(
+					'title'    => $r['title'],
+					'url'      => $r['url'],
+					'post_id'  => $r['post_id'],
+					'outbound' => $r['outbound'],
+				);
+			},
+			$audit['orphans']
+		);
+
+		return array(
+			'graph'       => $built['payload'],
+			'concepts'    => $audit['concepts'],
+			'edges'       => $audit['edges'],
+			'orphans'     => $orphans,
+			'opps'        => array_slice( $audit['opps'], 0, 12 ),
+			'orphans_csv' => ( count( $orphans ) > 0 ) ? add_query_arg(
+				array(
+					'action'   => 'botsbrief_audit_export',
+					'report'   => 'orphans',
+					'_wpnonce' => wp_create_nonce( 'botsbrief_audit_export' ),
+				),
+				admin_url( 'admin-post.php' )
+			) : '',
+			'built'       => is_array( $store ) && ! empty( $store['files'] ),
+		);
+	}
+
+	/** OKF bundle status for the Agent Bundle tab. */
+	public static function bundle_state() {
+		$store = get_option( 'botsbrief_bundle' );
+		$built = is_array( $store ) && ! empty( $store['files'] );
+		return array(
+			'built'        => $built,
+			'stats'        => $built ? $store['stats'] : null,
+			'generated'    => $built ? $store['generated'] : null,
+			'index_url'    => home_url( '/okf/' ),
+			'fallback_url' => add_query_arg( 'okf', 'index.md', home_url( '/' ) ),
+			'files'        => $built ? count( $store['files'] ) : 0,
+		);
+	}
+
+	/** Regenerate the OKF bundle, then report the fresh state. */
+	public static function bundle_generate() {
+		botsbrief_store_bundle();
+		return self::bundle_state();
 	}
 
 	public static function agent_state() {

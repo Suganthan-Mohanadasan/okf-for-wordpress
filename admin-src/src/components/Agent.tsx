@@ -1,6 +1,8 @@
-import { Badge, Box, Button, Card, CopyButton, Group, SimpleGrid, Stack, Switch, Text, ThemeIcon, Title } from "@mantine/core"
+import { Badge, Box, Button, Card, CopyButton, Group, SimpleGrid, Stack, Switch, Tabs, Text, ThemeIcon, Title } from "@mantine/core"
 import { Check, Compass, Copy, FileCode2, FileText, Globe, Server, Sparkles, type LucideIcon } from "lucide-react"
 import { Terminal } from "@/components/brand/Terminal"
+import { BundleTab } from "@/components/BundleTab"
+import type { Api } from "@/components/Readiness"
 
 export type AgentCapability = { key: string; label: string; maturity: string; note: string; enabled: boolean }
 export type AgentData = { capabilities: AgentCapability[]; mcp_url: string }
@@ -42,6 +44,39 @@ function liveArtifact(key: string, home: string, mcpUrl: string): { label: strin
 }
 
 export function Agent({
+  data,
+  onToggle,
+  busy,
+  home,
+  api,
+}: {
+  data: AgentData
+  onToggle: (key: string, enabled: boolean) => void
+  busy: string | null
+  home: string
+  api: Api
+}) {
+  return (
+    <Tabs defaultValue="capabilities" keepMounted={false}>
+      <Tabs.List mb="lg">
+        <Tabs.Tab value="capabilities" fw={600}>
+          Capabilities
+        </Tabs.Tab>
+        <Tabs.Tab value="bundle" fw={600}>
+          Bundle
+        </Tabs.Tab>
+      </Tabs.List>
+      <Tabs.Panel value="capabilities">
+        <Capabilities data={data} onToggle={onToggle} busy={busy} home={home} />
+      </Tabs.Panel>
+      <Tabs.Panel value="bundle">
+        <BundleTab api={api} />
+      </Tabs.Panel>
+    </Tabs>
+  )
+}
+
+function Capabilities({
   data,
   onToggle,
   busy,

@@ -66,7 +66,7 @@ export function Dashboard({
                 </Group>
               )}
               <Anchor href={gradeUrl} size="sm" fw={600} mt={4} style={{ color: "var(--bb-accent)" }}>
-                See all {sum!.total} pages, worst first, in Grade →
+                See all {sum!.total} pages, worst first →
               </Anchor>
             </Stack>
           </SimpleGrid>
