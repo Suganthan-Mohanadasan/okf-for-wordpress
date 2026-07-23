@@ -81,6 +81,7 @@ class BotsBrief_Scan {
 		if ( ! ( $post instanceof WP_Post ) ) {
 			return null;
 		}
+		// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- applying WordPress core's the_content filter, not defining a plugin hook.
 		$html   = apply_filters( 'the_content', $post->post_content );
 		$res    = ( new BotsBrief_Grader() )->grade_html( $html, wp_strip_all_tags( $html ) );
 		$score  = isset( $res['score'] ) && null !== $res['score'] ? (int) $res['score'] : null;

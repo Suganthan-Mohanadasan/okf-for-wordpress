@@ -38,6 +38,5 @@ wp_clear_scheduled_hook( 'botsbrief_prune_hits' );
 // The bot-activity table (the plugin's own table; the name is built from the
 // trusted $wpdb->prefix, not from user input).
 global $wpdb;
-$botsbrief_table = $wpdb->prefix . 'botsbrief_hits';
 // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.SchemaChange, WordPress.DB.DirectDatabaseQuery.NoCaching -- dropping the plugin's own table on uninstall; no core API for this.
-$wpdb->query( "DROP TABLE IF EXISTS {$botsbrief_table}" );
+$wpdb->query( "DROP TABLE IF EXISTS {$wpdb->prefix}botsbrief_hits" );

@@ -163,6 +163,7 @@ class BotsBrief_REST {
 		// run in the site scan after publish.
 		$raw  = $req->get_param( 'content' );
 		$src  = ( null !== $raw && '' !== $raw ) ? (string) $raw : $post->post_content;
+		// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- applying WordPress core's the_content filter, not defining a plugin hook.
 		$html = apply_filters( 'the_content', $src );
 		$res  = ( new BotsBrief_Grader() )->grade_html( $html, wp_strip_all_tags( $html ) );
 		$res['mode'] = 'content';
@@ -179,6 +180,7 @@ class BotsBrief_REST {
 		}
 		// Draft or non-public: grade the rendered content only. Page-level checks
 		// (title, language, access) are reported once the post is published.
+		// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- applying WordPress core's the_content filter, not defining a plugin hook.
 		$html     = apply_filters( 'the_content', $post->post_content );
 		$expected = wp_strip_all_tags( $html );
 		$res      = $grader->grade_html( $html, $expected );

@@ -13,6 +13,7 @@
 /admin-src/dist
 /admin-src/.gitignore
 /admin-src/.prettierignore
+/admin-src/.prettierrc
 /assets-src
 /.wordpress-org
 node_modules

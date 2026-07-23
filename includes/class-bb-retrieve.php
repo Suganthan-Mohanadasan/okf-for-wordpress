@@ -48,6 +48,7 @@ class BotsBrief_Retrieve {
 		$ts    = get_post_time( 'c', true, $post );
 		$type  = ( 'page' === $post->post_type ) ? 'page' : 'article';
 		$fm    = botsbrief_frontmatter( $type, $title, $desc, $url, $tags, $ts );
+		// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- applying WordPress core's the_content filter, not defining a plugin hook.
 		$html  = apply_filters( 'the_content', $post->post_content );
 		$body  = botsbrief_html_to_markdown( $html );
 		return $fm . "\n\n# " . $title . "\n\n" . $body . "\n";

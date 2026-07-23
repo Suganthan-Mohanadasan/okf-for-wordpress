@@ -105,7 +105,7 @@ class BotsBrief_Bot_Monitor {
 		global $wpdb;
 		$cutoff = gmdate( 'Y-m-d H:i:s', time() - ( self::RETAIN_DAYS * DAY_IN_SECONDS ) );
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- pruning the plugin's own activity table; a scheduled write, not cacheable.
-		$wpdb->query( $wpdb->prepare( 'DELETE FROM ' . self::table() . ' WHERE hit_at < %s', $cutoff ) );
+		$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->prefix}botsbrief_hits WHERE hit_at < %s", $cutoff ) );
 	}
 
 	/* ---------------- aggregations for the dashboard ---------------- */
@@ -116,20 +116,18 @@ class BotsBrief_Bot_Monitor {
 
 	public static function count_since( $days ) {
 		global $wpdb;
-		$table = self::table();
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- reading the plugin's own activity table for the admin dashboard; time-windowed, not cacheable.
-		return (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$table} WHERE hit_at >= %s", self::since( $days ) ) );
+		return (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$wpdb->prefix}botsbrief_hits WHERE hit_at >= %s", self::since( $days ) ) );
 	}
 
 	/** Per-agent rolled up over a window: hits, first and last seen. */
 	public static function per_agent( $days = 30 ) {
 		global $wpdb;
-		$table = self::table();
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- reading the plugin's own activity table for the admin dashboard; time-windowed, not cacheable.
-		$rows  = $wpdb->get_results(
+		$rows = $wpdb->get_results(
 			$wpdb->prepare(
 				"SELECT bot_slug, COUNT(*) AS hits, MIN(hit_at) AS first_seen, MAX(hit_at) AS last_seen
-				 FROM {$table} WHERE hit_at >= %s GROUP BY bot_slug ORDER BY hits DESC",
+				 FROM {$wpdb->prefix}botsbrief_hits WHERE hit_at >= %s GROUP BY bot_slug ORDER BY hits DESC",
 				self::since( $days )
 			),
 			ARRAY_A
@@ -156,11 +154,10 @@ class BotsBrief_Bot_Monitor {
 	/** Daily totals over a window, zero-filled, for the chart. */
 	public static function timeseries( $days = 30 ) {
 		global $wpdb;
-		$table = self::table();
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- reading the plugin's own activity table for the admin dashboard; time-windowed, not cacheable.
-		$rows  = $wpdb->get_results(
+		$rows = $wpdb->get_results(
 			$wpdb->prepare(
-				"SELECT DATE(hit_at) AS d, COUNT(*) AS c FROM {$table} WHERE hit_at >= %s GROUP BY DATE(hit_at)",
+				"SELECT DATE(hit_at) AS d, COUNT(*) AS c FROM {$wpdb->prefix}botsbrief_hits WHERE hit_at >= %s GROUP BY DATE(hit_at)",
 				self::since( $days )
 			),
 			ARRAY_A
@@ -179,11 +176,10 @@ class BotsBrief_Bot_Monitor {
 
 	public static function top_pages( $days = 30, $limit = 10 ) {
 		global $wpdb;
-		$table = self::table();
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- reading the plugin's own activity table for the admin dashboard; time-windowed, not cacheable.
-		$rows  = $wpdb->get_results(
+		$rows = $wpdb->get_results(
 			$wpdb->prepare(
-				"SELECT request_uri AS uri, COUNT(*) AS hits FROM {$table} WHERE hit_at >= %s
+				"SELECT request_uri AS uri, COUNT(*) AS hits FROM {$wpdb->prefix}botsbrief_hits WHERE hit_at >= %s
 				 GROUP BY request_uri ORDER BY hits DESC LIMIT %d",
 				self::since( $days ),
 				$limit
@@ -215,9 +211,8 @@ class BotsBrief_Bot_Monitor {
 	/** The most recent individual hits, newest first, for the activity log. */
 	public static function recent_hits( $limit = 100 ) {
 		global $wpdb;
-		$table = self::table();
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- reading the plugin's own activity table for the admin log; not cacheable.
-		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT bot_slug, request_uri, hit_at FROM {$table} ORDER BY hit_at DESC, id DESC LIMIT %d", $limit ), ARRAY_A );
+		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT bot_slug, request_uri, hit_at FROM {$wpdb->prefix}botsbrief_hits ORDER BY hit_at DESC, id DESC LIMIT %d", $limit ), ARRAY_A );
 		$meta = array();
 		foreach ( botsbrief_ai_bots() as $b ) {
 			$meta[ $b['slug'] ] = $b;

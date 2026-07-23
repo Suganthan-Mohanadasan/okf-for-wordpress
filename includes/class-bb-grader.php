@@ -135,6 +135,7 @@ class BotsBrief_Grader {
 		if ( $pid > 0 ) {
 			$post = get_post( $pid );
 			if ( $post ) {
+				// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- applying WordPress core's the_content filter, not defining a plugin hook.
 				$expected = wp_strip_all_tags( apply_filters( 'the_content', $post->post_content ) );
 			}
 		}

@@ -1,7 +1,7 @@
 === BotsBrief ===
 Contributors: airsoft99
 Tags: ai, llm, seo, answer engine optimization, mcp
-Requires at least: 6.0
+Requires at least: 6.9
 Tested up to: 7.0
 Requires PHP: 7.4
 Stable tag: 2.0.0

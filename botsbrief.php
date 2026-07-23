@@ -4,7 +4,7 @@
  * Plugin URI:        https://botsbrief.com/
  * Description:       Grade how ready your content is for AI crawlers and agents, see which bots read your site, and make it usable by agents.
  * Version:           2.0.0
- * Requires at least: 6.0
+ * Requires at least: 6.9
  * Requires PHP:      7.4
  * Author:            Suganthan Mohanadasan
  * Author URI:        https://suganthan.com/
