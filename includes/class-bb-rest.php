@@ -108,6 +108,27 @@ class BotsBrief_REST {
 
 		register_rest_route(
 			self::NS,
+			'/onboarding',
+			array(
+				array(
+					'methods'             => 'GET',
+					'permission_callback' => function () {
+						return current_user_can( 'manage_options' );
+					},
+					'callback'            => array( __CLASS__, 'onboarding_state' ),
+				),
+				array(
+					'methods'             => 'POST',
+					'permission_callback' => function () {
+						return current_user_can( 'manage_options' );
+					},
+					'callback'            => array( __CLASS__, 'onboarding_save' ),
+				),
+			)
+		);
+
+		register_rest_route(
+			self::NS,
 			'/graph',
 			array(
 				'methods'             => 'GET',
@@ -138,6 +159,73 @@ class BotsBrief_REST {
 				),
 			)
 		);
+	}
+
+	/** Everything the setup wizard needs to render, in one fetch. */
+	public static function onboarding_state() {
+		$s     = botsbrief_get_settings();
+		$types = array();
+		foreach ( get_post_types( array( 'public' => true ), 'objects' ) as $key => $obj ) {
+			if ( 'attachment' === $key ) {
+				continue;
+			}
+			$counts  = wp_count_posts( $key );
+			$types[] = array(
+				'key'       => $key,
+				'label'     => $obj->labels->name,
+				'published' => isset( $counts->publish ) ? (int) $counts->publish : 0,
+			);
+		}
+		$fetching = botsbrief_fetching_bots();
+		$bots     = array();
+		foreach ( botsbrief_ai_bots() as $bot ) {
+			if ( ! isset( $fetching[ $bot['slug'] ] ) ) {
+				continue;
+			}
+			$bots[] = array(
+				'slug'    => $bot['slug'],
+				'label'   => $bot['label'],
+				'purpose' => $bot['purpose'],
+			);
+		}
+		return array(
+			'post_types' => $types,
+			'bots'       => $bots,
+			'settings'   => array(
+				'grade_post_types' => (array) $s['grade_post_types'],
+				'grade_ua'         => (string) $s['grade_ua'],
+			),
+		);
+	}
+
+	/** Persist the wizard's choices and mark onboarding complete. */
+	public static function onboarding_save( $req ) {
+		$settings = botsbrief_get_settings();
+
+		$types = $req->get_param( 'grade_post_types' );
+		if ( is_array( $types ) ) {
+			$settings['grade_post_types'] = botsbrief_valid_post_types( array_map( 'sanitize_key', $types ) );
+		}
+		$ua = $req->get_param( 'grade_ua' );
+		if ( is_string( $ua ) && '' !== $ua ) {
+			$settings['grade_ua'] = botsbrief_valid_bot_slug( sanitize_key( $ua ) );
+		}
+		$caps = $req->get_param( 'capabilities' );
+		if ( is_array( $caps ) ) {
+			$map = array(
+				'markdown' => 'enable_markdown',
+				'mcp'      => 'enable_mcp',
+				'llms_txt' => 'serve_llms_txt',
+			);
+			foreach ( $map as $key => $setting ) {
+				if ( array_key_exists( $key, $caps ) ) {
+					$settings[ $setting ] = ! empty( $caps[ $key ] ) ? 1 : 0;
+				}
+			}
+		}
+		update_option( 'botsbrief_settings', $settings );
+		update_option( 'botsbrief_onboarded', 1 );
+		return array( 'ok' => true );
 	}
 
 	/** The internal-link graph + audit for the Readiness Graph tab. */

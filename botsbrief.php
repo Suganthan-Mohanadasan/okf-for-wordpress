@@ -82,3 +82,12 @@ if ( is_admin() ) {
 	require_once BOTSBRIEF_DIR . 'includes/class-bb-admin.php';
 }
 
+// First-run onboarding: flag the activation so the next admin load can
+// redirect into the setup wizard (single activations only, never bulk).
+register_activation_hook( BOTSBRIEF_PLUGIN_FILE, function () {
+	if ( isset( $_GET['activate-multi'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only check on a core admin flag.
+		return;
+	}
+	set_transient( 'botsbrief_activation_redirect', 1, 60 );
+} );
+

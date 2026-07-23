@@ -24,10 +24,11 @@ class BotsBrief_Admin {
 	/** React SPA pages. Each mounts the same bundle with a different view. */
 	public static function spa_pages() {
 		return array(
-			self::PARENT          => array( 'title' => 'BotsBrief', 'menu' => 'Dashboard', 'view' => 'dashboard' ),
-			'botsbrief-readiness' => array( 'title' => 'Readiness', 'menu' => 'Readiness', 'view' => 'readiness' ),
-			'botsbrief-activity'  => array( 'title' => 'Activity', 'menu' => 'Activity', 'view' => 'bots' ),
-			'botsbrief-agent'     => array( 'title' => 'Agent', 'menu' => 'Agent', 'view' => 'agent' ),
+			self::PARENT           => array( 'title' => 'BotsBrief', 'menu' => 'Dashboard', 'view' => 'dashboard' ),
+			'botsbrief-readiness'  => array( 'title' => 'Readiness', 'menu' => 'Readiness', 'view' => 'readiness' ),
+			'botsbrief-activity'   => array( 'title' => 'Activity', 'menu' => 'Activity', 'view' => 'bots' ),
+			'botsbrief-agent'      => array( 'title' => 'Agent', 'menu' => 'Agent', 'view' => 'agent' ),
+			'botsbrief-onboarding' => array( 'title' => 'Welcome to BotsBrief', 'menu' => '', 'view' => 'onboarding' ),
 		);
 	}
 
@@ -43,6 +44,23 @@ class BotsBrief_Admin {
 	public static function register() {
 		add_action( 'admin_menu', array( __CLASS__, 'menu' ) );
 		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'assets' ) );
+		add_action( 'admin_init', array( __CLASS__, 'maybe_onboard' ) );
+	}
+
+	/** One-shot redirect into the setup wizard on first activation. */
+	public static function maybe_onboard() {
+		if ( ! get_transient( 'botsbrief_activation_redirect' ) ) {
+			return;
+		}
+		delete_transient( 'botsbrief_activation_redirect' );
+		if ( wp_doing_ajax() || is_network_admin() || ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
+		if ( get_option( 'botsbrief_onboarded' ) ) {
+			return;
+		}
+		wp_safe_redirect( admin_url( 'admin.php?page=botsbrief-onboarding' ) );
+		exit;
 	}
 
 	public static function menu() {
@@ -65,6 +83,12 @@ class BotsBrief_Admin {
 		foreach ( array( 'botsbrief-readiness', 'botsbrief-activity', 'botsbrief-agent' ) as $slug ) {
 			self::$hooks[ $slug ] = add_submenu_page( self::PARENT, $spa[ $slug ]['title'], $spa[ $slug ]['menu'], 'manage_options', $slug, array( __CLASS__, 'render_spa' ) );
 		}
+
+		// The onboarding wizard: parenting it under options.php keeps the page
+		// routable at admin.php?page=botsbrief-onboarding without ever listing
+		// it in a menu (removing a registered submenu entry would instead
+		// trip user_can_access_admin_page and 403 the wizard).
+		self::$hooks['botsbrief-onboarding'] = add_submenu_page( 'options.php', $spa['botsbrief-onboarding']['title'], $spa['botsbrief-onboarding']['title'], 'manage_options', 'botsbrief-onboarding', array( __CLASS__, 'render_spa' ) );
 
 		// Legacy PHP pages: Tools, Experimental, Settings.
 		foreach ( self::legacy_pages() as $slug => $p ) {

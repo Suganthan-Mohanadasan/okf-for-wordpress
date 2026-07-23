@@ -6,6 +6,7 @@ import { Dashboard } from "@/components/Dashboard"
 import { type ScanData } from "@/components/GradeOverview"
 import { Readiness, type Api } from "@/components/Readiness"
 import { Agent, type AgentData } from "@/components/Agent"
+import { Onboarding } from "@/components/Onboarding"
 import { botsFixture } from "@/lib/fixture-bots"
 import { agentFixture } from "@/lib/fixture-agent"
 import { scanFixture } from "@/lib/fixture-scan"
@@ -16,9 +17,9 @@ declare global {
   }
 }
 
-type View = "dashboard" | "readiness" | "bots" | "agent"
+type View = "dashboard" | "readiness" | "bots" | "agent" | "onboarding"
 
-const VIEWS: View[] = ["dashboard", "readiness", "bots", "agent"]
+const VIEWS: View[] = ["dashboard", "readiness", "bots", "agent", "onboarding"]
 
 const META: Record<View, { title: string; subtitle: string }> = {
   dashboard: {
@@ -37,6 +38,10 @@ const META: Record<View, { title: string; subtitle: string }> = {
     title: "Agent",
     subtitle: "Turn your site into something AI agents can act on, not just read.",
   },
+  onboarding: {
+    title: "Welcome to BotsBrief",
+    subtitle: "",
+  },
 }
 
 export function App() {
@@ -53,9 +58,10 @@ export function App() {
   const initialPostId =
     typeof window !== "undefined" ? Number(new URLSearchParams(window.location.search).get("bb_post")) || null : null
 
-  const needBots = view === "dashboard" || view === "bots"
-  const needAgent = view === "agent" || view === "dashboard"
-  const needScan = view === "dashboard" || view === "readiness"
+  const onboarding = view === "onboarding"
+  const needBots = !onboarding && (view === "dashboard" || view === "bots")
+  const needAgent = !onboarding && (view === "agent" || view === "dashboard")
+  const needScan = !onboarding && (view === "dashboard" || view === "readiness")
 
   const [bots, setBots] = useState<BotData | null>(cfg ? null : botsFixture)
   const [agent, setAgent] = useState<AgentData | null>(cfg ? null : agentFixture)
@@ -135,6 +141,10 @@ export function App() {
       setScanning(null)
     }
   }
+
+  // The setup wizard owns the whole viewport: no PageShell chrome around it.
+  if (view === "onboarding")
+    return <Onboarding api={api} readinessUrl={pageUrl("botsbrief-readiness")} dashboardUrl={pageUrl("botsbrief")} />
 
   const meta = META[view]
   const loading = (needBots && !bots) || (needAgent && !agent) || (needScan && !scan)
