@@ -1,7 +1,9 @@
 # Files and directories excluded from the WordPress.org plugin zip (trunk).
-# The admin app SOURCE (admin-src/src + config) ships so the bundled, minified
-# build/botsbrief-admin.js has its human-readable source; node_modules and the
-# dev build output do not.
+# The whole admin-src dev tree stays out: the wp.org review (round 3, 23 Jul
+# 2026) disallows build-toolchain files (.cjs/.ts/.tsx configs and source) in
+# the distributed zip. The human-readable source for the compiled
+# build/botsbrief-admin.js is provided via the public GitHub repository
+# instead, linked from readme.txt.
 /.git
 /.github
 /.gitignore
@@ -9,11 +11,7 @@
 /.editorconfig
 /.DS_Store
 .DS_Store
-/admin-src/node_modules
-/admin-src/dist
-/admin-src/.gitignore
-/admin-src/.prettierignore
-/admin-src/.prettierrc
+/admin-src
 /assets-src
 /.wordpress-org
 node_modules

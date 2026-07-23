@@ -54,6 +54,10 @@ Read more about making a site ready for agents at https://suganthan.com/blog/how
 
 == Frequently Asked Questions ==
 
+= Where is the source code for the compiled admin script? =
+
+The admin interface is a React app compiled to `build/botsbrief-admin.js`. The distributed plugin contains only that compiled bundle; the complete human readable source (TypeScript, styles, and build configuration) is public at https://github.com/Suganthan-Mohanadasan/okf-for-wordpress in the `admin-src` directory. To reproduce the bundle, run `npm install` and `npm run build` inside `admin-src`; the output is written to `build/botsbrief-admin.js`.
+
 = Does BotsBrief send my content to any third party? =
 
 No. There is no account and no external service. The only network requests it makes are to your own site: to grade a page it fetches that page and your robots.txt the same way an AI crawler would, so it sees exactly what a crawler sees. Your content is never sent anywhere else.
