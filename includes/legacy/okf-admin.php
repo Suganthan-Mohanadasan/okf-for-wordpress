@@ -11,8 +11,10 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 /* -------------------------------------------------------------------------
  * Admin menu, assets, and the SPA mount are owned by BotsBrief_Admin
- * (includes/class-bb-admin.php). This file keeps the legacy render functions
- * (Tools, Experimental, Settings), the admin CSS, and the settings store.
+ * (includes/class-bb-admin.php). This file keeps the Settings page render,
+ * the admin CSS, and the settings store. The old Experimental and Link Graph
+ * page renderers are gone: the OKF bundle became the Agent page's Bundle tab
+ * and the graph moved into Readiness, both served over REST to the SPA.
  * ---------------------------------------------------------------------- */
 
 /* -------------------------------------------------------------------------
@@ -250,127 +252,6 @@ function botsbrief_admin_tabs( $page, $tabs, $active ) {
 	}
 	$h .= '</h2>';
 	return $h;
-}
-
-/**
- * Render the Experimental page: a tabbed home for optional, unproven, and
- * legacy features. OKF Bundle is the first tab; new experiments slot in as
- * further tabs.
- */
-function botsbrief_render_experimental_page() {
-	$tabs = array( 'okf' => 'OKF Bundle' );
-	$tab  = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : 'okf'; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-	if ( ! isset( $tabs[ $tab ] ) ) {
-		$tab = 'okf';
-	}
-
-	echo '<div class="wrap botsbrief">';
-	echo botsbrief_admin_header( 'Experimental', 'Optional and legacy features, kept off the main product path.' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- trusted internal markup
-	echo botsbrief_admin_tabs( 'botsbrief-experimental', $tabs, $tab ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped internally
-
-	if ( 'okf' === $tab ) {
-		botsbrief_render_okf_bundle_tab();
-	}
-
-	botsbrief_admin_footer();
-	echo '</div>'; // .wrap
-}
-
-/** The OKF Bundle tab: the bundle (generate, serve, preview) plus its graph. */
-function botsbrief_render_okf_bundle_tab() {
-	$home = home_url( '/' );
-
-	// Regenerate on demand, otherwise show the stored bundle.
-	if ( isset( $_POST['botsbrief_generate'] ) && check_admin_referer( 'botsbrief_generate' ) ) {
-		$store = botsbrief_store_bundle();
-	} else {
-		$store = get_option( 'botsbrief_bundle' );
-	}
-
-	// Older bundles were stored without the graph; refresh once so the map shows.
-	if ( is_array( $store ) && ! empty( $store['files'] ) && empty( $store['graph'] ) ) {
-		$store = botsbrief_store_bundle();
-	}
-
-	$index_url = esc_url( $home . 'okf/' );
-	$fallback  = esc_url( add_query_arg( 'okf', 'index.md', $home ) );
-
-	// The internal-link graph visual now lives on the Link Graph page, alongside
-	// the link analysis it belongs with.
-
-	echo '<div class="botsbrief-cols"><div class="botsbrief-main">';
-
-	// Generate + status card.
-	echo '<div class="botsbrief-card">';
-	echo '<form method="post">';
-	wp_nonce_field( 'botsbrief_generate' );
-	echo '<button class="button button-primary button-hero" name="botsbrief_generate" value="1">Generate bundle now</button>';
-	echo '</form>';
-
-	if ( is_array( $store ) && ! empty( $store['files'] ) ) {
-		$s = $store['stats'];
-		echo '<div class="botsbrief-stats">';
-		echo '<div class="botsbrief-stat"><div class="n botsbrief-mono">' . (int) $s['concepts'] . '</div><div class="l">Concepts</div></div>';
-		echo '<div class="botsbrief-stat"><div class="n botsbrief-mono">' . (int) $s['posts'] . '</div><div class="l">Posts and pages</div></div>';
-		echo '<div class="botsbrief-stat"><div class="n botsbrief-mono">' . (int) $s['edges'] . '</div><div class="l">Internal links</div></div>';
-		echo '</div>';
-		echo '<p class="botsbrief-note">Last generated <strong>' . esc_html( $store['generated'] ) . ' UTC</strong>. The bundle regenerates automatically whenever you publish, update, trash, or delete a post or page.</p>';
-	} else {
-		echo '<p class="botsbrief-note">No bundle generated yet. Click the button above to build your first one.</p>';
-	}
-	echo '</div>';
-
-	// Serving card.
-	echo '<div class="botsbrief-card"><h2>Serving</h2>';
-	echo '<p class="botsbrief-note">Your bundle is served live here:</p>';
-	echo '<a class="botsbrief-url botsbrief-mono" href="' . esc_url( $index_url ) . '" target="_blank" rel="noopener">' . esc_html( $index_url ) . '</a>';
-	echo '<p class="botsbrief-note">On sites without pretty permalinks, use this address instead:</p>';
-	echo '<a class="botsbrief-url botsbrief-mono" href="' . esc_url( $fallback ) . '" target="_blank" rel="noopener">' . esc_html( $fallback ) . '</a>';
-	echo '</div>';
-
-	// Preview card.
-	if ( is_array( $store ) && ! empty( $store['files'] ) ) {
-		echo '<div class="botsbrief-card"><h2>Preview</h2>';
-		if ( isset( $store['files']['index.md'] ) ) {
-			echo '<div><span class="botsbrief-file botsbrief-mono">index.md</span></div>';
-			echo '<pre class="botsbrief-pre botsbrief-mono">' . esc_html( $store['files']['index.md'] ) . '</pre>';
-		}
-		$concept_files = 0;
-		$first_shown   = false;
-		foreach ( $store['files'] as $path => $content ) {
-			if ( 'index.md' === $path || 'log.md' === $path ) {
-				continue;
-			}
-			$concept_files++;
-			if ( ! $first_shown ) {
-				echo '<div><span class="botsbrief-file botsbrief-mono">' . esc_html( $path ) . '</span></div>';
-				echo '<pre class="botsbrief-pre botsbrief-mono">' . esc_html( $content ) . '</pre>';
-				$first_shown = true;
-			}
-		}
-		$remaining = $concept_files - ( $first_shown ? 1 : 0 );
-		if ( $remaining > 0 ) {
-			echo '<p class="botsbrief-note">Plus ' . (int) $remaining . ' more concept ' . ( 1 === $remaining ? 'file' : 'files' ) . ', all served under <code>/okf/</code>.</p>';
-		}
-		echo '</div>';
-	}
-
-	echo '</div>'; // .botsbrief-main
-
-	// Sidebar.
-	echo '<div class="botsbrief-side">';
-
-	echo '<div class="botsbrief-card">';
-	echo '<p class="botsbrief-eyebrow">Learn more</p>';
-	echo '<ul class="botsbrief-links">';
-	echo '<li><a href="https://suganthan.com/okf-generator/" target="_blank" rel="noopener">OKF generator</a><small>The web version, run it on any URL</small></li>';
-	echo '<li><a href="https://suganthan.com/blog/open-knowledge-format/" target="_blank" rel="noopener">What is the Open Knowledge Format?</a><small>The full explainer</small></li>';
-	echo '<li><a href="https://suganthan.com/blog/how-to-make-website-agent-ready/" target="_blank" rel="noopener">Make your site ready for AI agents</a><small>The wider playbook</small></li>';
-	echo '</ul>';
-	echo '</div>';
-
-	echo '</div>'; // .botsbrief-side
-	echo '</div>'; // .botsbrief-cols
 }
 
 /** A universal developer-credit footer, shown on every BotsBrief admin page. */

@@ -1,11 +1,11 @@
 <?php
 /**
- * Single admin controller for BotsBrief. Registers the whole task-based menu
- * (Dashboard / Grade / AI Activity / Agent / Tools / Experimental / Settings),
- * mounts the React SPA on its pages (telling it which view to render and how to
- * reach the REST API), and enqueues the legacy CSS + knowledge-graph script on
- * the PHP-rendered pages. The SPA renders inside a Shadow DOM, so its Tailwind
- * never touches wp-admin.
+ * Single admin controller for BotsBrief. Registers the five-page menu
+ * (Dashboard / Readiness / Activity / Agent / Settings) plus the hidden
+ * onboarding wizard, mounts the React SPA on its pages (telling it which view
+ * to render and how to reach the REST API), and enqueues the shared CSS on the
+ * PHP-rendered Settings page. The SPA renders inside a Shadow DOM, so its
+ * styles never touch wp-admin.
  *
  * @package BotsBrief
  */
@@ -90,7 +90,7 @@ class BotsBrief_Admin {
 		// trip user_can_access_admin_page and 403 the wizard).
 		self::$hooks['botsbrief-onboarding'] = add_submenu_page( 'options.php', $spa['botsbrief-onboarding']['title'], $spa['botsbrief-onboarding']['title'], 'manage_options', 'botsbrief-onboarding', array( __CLASS__, 'render_spa' ) );
 
-		// Legacy PHP pages: Tools, Experimental, Settings.
+		// Legacy PHP pages: Settings only, under the design-system IA.
 		foreach ( self::legacy_pages() as $slug => $p ) {
 			self::$hooks[ $slug ] = add_submenu_page( self::PARENT, $p['title'], $p['menu'], 'manage_options', $slug, $p['cb'] );
 		}

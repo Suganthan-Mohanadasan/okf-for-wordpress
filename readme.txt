@@ -47,8 +47,8 @@ Read more about making a site ready for agents at https://suganthan.com/blog/how
 
 1. Install the zip through Plugins, Add New, Upload Plugin, or upload the `botsbrief` folder to `/wp-content/plugins/`.
 2. Activate the plugin through the Plugins menu.
-3. Open BotsBrief in the admin. The Dashboard shows your readiness grade, the bots reading your site, and your agent capabilities on one screen.
-4. Open BotsBrief, Grade and run a scan to grade every page worst first. Each post is also graded live in the editor.
+3. The setup wizard opens on activation: pick what to grade, the crawler to simulate, and your agent capabilities, then run your first scan from inside it.
+4. The Dashboard shows your readiness grade, the bots reading your site, and your agent capabilities on one screen. Readiness holds every page worst first; each post is also graded live in the editor.
 5. Open BotsBrief, Agent to turn on Markdown endpoints, the MCP server, or the WebMCP beta.
 6. For the clean `/okf/` address (optional), make sure pretty permalinks are on under Settings, Permalinks.
 
@@ -81,9 +81,9 @@ Yes. Any public post type can be graded, and included in the OKF bundle, from th
 == Screenshots ==
 
 1. The Dashboard: your site's readiness grade, the AI bots reading you, and your agent capabilities on one screen.
-2. The Grade overview: every page scored for AI readiness, worst first, with a clear fix for each issue.
+2. Readiness: every page scored for AI readiness, worst first, with a per page detail view and your internal link graph.
 3. The per post grade in the block editor, updating as you write, like a readability score.
-4. AI Activity: which AI crawlers and agents are reading your site, how often, and which pages.
+4. Activity: which AI crawlers and agents are reading your site, how often, and which pages.
 5. The Agent screen: turn your site into a surface agents can query, with Markdown endpoints and an MCP server.
 
 == Changelog ==
