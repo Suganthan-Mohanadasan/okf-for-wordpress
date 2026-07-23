@@ -48,6 +48,10 @@ export function App() {
   const view: View = (VIEWS as string[]).includes(raw) ? (raw as View) : "dashboard"
   const pageUrl = (slug: string) =>
     typeof window !== "undefined" ? `${window.location.pathname}?page=${slug}` : "#"
+  // Deep link from the Dashboard's next-best-action button straight into a
+  // page's Readiness detail view: ?page=botsbrief-readiness&bb_post=<id>.
+  const initialPostId =
+    typeof window !== "undefined" ? Number(new URLSearchParams(window.location.search).get("bb_post")) || null : null
 
   const needBots = view === "dashboard" || view === "bots"
   const needAgent = view === "agent" || view === "dashboard"
@@ -152,7 +156,16 @@ export function App() {
         </Group>
       )
     if (view === "readiness")
-      return <Readiness scan={scan} onScan={runScan} scanning={scanning} api={api} agentUrl={pageUrl("botsbrief-agent")} />
+      return (
+        <Readiness
+          scan={scan}
+          onScan={runScan}
+          scanning={scanning}
+          api={api}
+          agentUrl={pageUrl("botsbrief-agent")}
+          initialPostId={initialPostId}
+        />
+      )
     if (view === "agent") return <Agent data={agent!} onToggle={toggle} busy={busy} home={cfg?.target ?? "/"} api={api} />
     if (view === "bots") return <BotActivity data={bots!} />
     return (

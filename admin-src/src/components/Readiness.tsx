@@ -176,16 +176,26 @@ export function Readiness({
   scanning,
   api,
   agentUrl,
+  initialPostId = null,
 }: {
   scan: ScanData | null
   onScan: () => void
   scanning: { scanned: number; total: number } | null
   api: Api
   agentUrl: string
+  initialPostId?: number | null
 }) {
   const [tab, setTab] = useState<string | null>("pages")
   const [detail, setDetail] = useState<ScanResult | null>(null)
   const [graph, setGraph] = useState<GraphData | null>(null)
+  const [dismissedDeepLink, setDismissedDeepLink] = useState(false)
+
+  // The Dashboard's "Fix <page>" button arrives with ?bb_post=<id>. Derive
+  // that page's detail row at render (no effect): it applies as soon as the
+  // scan rows exist and stops once the user backs out or picks another row.
+  const deepLinkRow =
+    initialPostId && !dismissedDeepLink && scan ? (scan.results.find((r) => r.id === initialPostId) ?? null) : null
+  const active = detail ?? deepLinkRow
 
   useEffect(() => {
     if (tab !== "graph" || graph) return
@@ -195,7 +205,17 @@ export function Readiness({
       .catch(() => setGraph({ graph: { nodes: [], edges: [] }, concepts: 0, edges: 0, orphans: [], opps: [], orphans_csv: "", built: false }))
   }, [tab, graph, api])
 
-  if (detail) return <PageDetail row={detail} api={api} onBack={() => setDetail(null)} />
+  if (active)
+    return (
+      <PageDetail
+        row={active}
+        api={api}
+        onBack={() => {
+          setDetail(null)
+          setDismissedDeepLink(true)
+        }}
+      />
+    )
 
   return (
     <Tabs value={tab} onChange={setTab} keepMounted={false}>
